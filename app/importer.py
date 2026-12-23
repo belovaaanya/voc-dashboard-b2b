@@ -33,7 +33,7 @@ from voc_schema import (
     SchemaError, as_channel, has_fragments, is_firings_export, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
-    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_FIRINGS, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, SWALLOWED_ROWS, check_messages, schema_message, unmapped_messages,
+    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_FIRINGS, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, SWALLOWED_RATINGS, SWALLOWED_SERVICE, check_messages, schema_message, unmapped_messages,
 )
 from xlsx_to_json import (PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, remember_plans,
                           write_data)
@@ -80,6 +80,11 @@ def _file_name(entry: dict) -> str:
     if entry.get("source"):
         return entry["source"]
     return f"{entry['name']}{FRAGMENT_SEPARATOR}{entry['label']}.csv" if entry.get("label") else f"{entry['name']}.csv"
+
+
+def _swallowed_warning(entry: dict, row: int) -> dict:
+    fix = SWALLOWED_RATINGS if is_rating_sheet(entry["name"]) else SWALLOWED_SERVICE
+    return _error("import-swallowed-rows", fix.format(file=file_stem(_file_name(entry)), row=row))
 
 
 # Колонка канала выгрузки: прежнее имя, нового НИБ и поле обработанной (voc_schema, `J-30`)
@@ -609,7 +614,7 @@ class SheetStore:
             raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
         self._unsaved_plans = plans
         warnings = [_error(code, WARNING_HINTS.get(code, code)) for code in dict.fromkeys(import_warnings(extract, local=True))]
-        warnings += [_error("import-swallowed-rows", SWALLOWED_ROWS.format(file=file_stem(_file_name(entry)), row=self._swallowed[entry["file"]]))
-                     for entry in entries if entry["file"] in self._swallowed]
+        kept = [entry for position, entry in enumerate(entries) if position not in extract.dropped_fragments]
+        warnings += [_swallowed_warning(entry, self._swallowed[entry["file"]]) for entry in kept if entry["file"] in self._swallowed]
         warnings += [_error("import-unmapped-list", hint) for hint in unmapped_messages(unmapped)]
-        return warnings, [entry for position, entry in enumerate(entries) if position not in extract.dropped_fragments]
+        return warnings, kept

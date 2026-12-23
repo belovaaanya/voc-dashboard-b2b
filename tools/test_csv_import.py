@@ -1233,6 +1233,9 @@ class SwallowedRowsTest(unittest.TestCase):
             "закрыта чужой ячейкой с разделителем": 'a;b;c;d\n1;"x;2;3\n4;"y; z";5;6\n7;z;8;9\n',
             "закрыта чужой многострочной ячейкой": 'a;b;c;d\n1;"x;2;3\n4;"y\nz";5;6\n7;z;8;9\n',
             "закрыта кавычкой в конце чужого текста": self.WIDE + '1;"x;2;3;4;5;6;7\n8;экран 5";2;3;4;5;6;7\n',
+            "чужая ячейка начинается с переноса": self.WIDE + '1;"x;3;4;5;6;7;8\n2;"\ny";3;4;5;6;7;8\n',
+            "чужая ячейка начинается с разделителя": self.WIDE + '1;"x;3;4;5;6;7;8\n2;"; y";3;4;5;6;7;8\n',
+            "последняя колонка, ниже чужая многострочная": 'a;b;c;d\n1;2;3;"x\n4;"y\nz";5;6\n7;z;8;9\n',
             "CRLF": 'a;b;c;d\r\n1;"x;2;3\r\n4;y;5;6\r\n',
             "CR": 'a;b;c;d\r1;"x;2;3\r4;"y";5;6\r7;z;8;9\r',
         }.items():
@@ -1285,6 +1288,8 @@ class SwallowedRowsTest(unittest.TestCase):
             result = load(("Справочник АБМ.csv", DICTIONARY))
             self.assertEqual(result["rejected"], [])
             self.assertIn("«АБМ», строка 3", next(item["hint"] for item in result["warnings"] if item["code"] == "import-swallowed-rows"))
+            added = load(("АБМ.csv", good))
+            self.assertNotIn("import-swallowed-rows", [item["code"] for item in added["warnings"]], "битая часть вытеснена")
             replaced = store.replace_sheet("АБМ", [store.stage("АБМ.csv", [good])])
             self.assertNotIn("import-swallowed-rows", [item["code"] for item in replaced["warnings"]])
 

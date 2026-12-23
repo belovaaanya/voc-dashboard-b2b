@@ -149,10 +149,10 @@ def _misplaced_quote(record: str, delimiter: str) -> tuple[bool, int | None]:
 
 
 def _fits_swallowed_rows(row: list[str], width: int, delimiter: str) -> bool:
-    """Чужая кавычка закрыла ячейку без следа: в ней ровно те разделители, которых недостаёт строке до и после разрыва."""
+    """Чужая кавычка закрыла ячейку без следа: в её первой строке ровно те разделители, которых недостаёт до конца строки файла."""
     for index, value in enumerate(row):
         first, *rest = [line.count(delimiter) for line in LINE_BREAK.split(value)]
-        if rest and first == width - 1 - index and rest[-1] == index + width - len(row):
+        if rest and first == width - 1 - index and (len(row) != width or rest[-1] == index):
             return True
     return False
 
@@ -167,6 +167,11 @@ def swallows_rows(row: list[str], lines: list[str], width: int, delimiter: str) 
     if inside is not None:
         return len(row) != width or inside >= width - 1
     return width >= MIN_COMPARED_WIDTH and _fits_swallowed_rows(row, width, delimiter)
+
+
+def _may_continue(lines: list[str], delimiter: str) -> bool:
+    """Запись целая, но после закрывающей кавычки идёт текст: склеены ли строки, видно по следующей записи."""
+    return len(lines) > 1 and _misplaced_quote("".join(lines), delimiter)[1] is not None
 
 
 def _recorded(file, lines: list[str]):
@@ -191,25 +196,26 @@ class CsvSheet:
     def iter_rows(self, min_row: int = 1, max_row: int | None = None, values_only: bool = True):
         with self.path.open(encoding=self.encoding, newline="") as file:
             lines: list[str] = []
-            width, number, row = 0, 0, []
+            width, number, row, suspect = 0, 0, [], None
             for number, row in enumerate(csv.reader(_recorded(file, lines), delimiter=self.delimiter), start=1):
                 if max_row is not None and number > max_row:
                     return
                 width = width or len(row)
-                if len(lines) > 1:
-                    self._check_quotes(row, lines, width, number)
+                if suspect and row and len(row) != width:
+                    self._report_swallowed(suspect)
+                suspect = number if _may_continue(lines, self.delimiter) else None
+                if len(lines) > 1 and swallows_rows(row, lines, width, self.delimiter):
+                    self._report_swallowed(number)
                 last = lines[:]
                 lines.clear()
                 if number >= min_row:
                     yield tuple(cell(value) for value in row)
-            if number:
-                self._check_quotes(row, last, width, number)
+            if number and swallows_rows(row, last, width, self.delimiter):
+                self._report_swallowed(number)
 
-    def _check_quotes(self, row: list[str], lines: list[str], width: int, number: int) -> None:
-        if not swallows_rows(row, lines, width, self.delimiter):
-            return
+    def _report_swallowed(self, number: int) -> None:
         if self.accepted:
-            self.swallowed_row = number
+            self.swallowed_row = min(number, self.swallowed_row or number)
             return
         raise SchemaError(f"лист «{getattr(self, 'source', self.title)}»: незакрытая кавычка, строка {number}")
 
