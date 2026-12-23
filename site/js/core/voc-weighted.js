@@ -10,11 +10,14 @@ export const VOC_21 = '2.1';
 export const VOC_10 = '1.0';
 
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
+/* Канал целиком — только для сверки версий (core/voc-compare.js): утверждённой формулы VOC 2.1 для канала нет */
+export const ALL_ROLES = '*';
+const ofRole = (role) => (item) => role === ALL_ROLES || item.role === role;
 
 const inPeriod = (date, { from, to }) => date >= from && date <= to;
 
 /* Сценарии оценки без повторов: два триггера одного сценария не удваивают оценку внутри него (data-model §5.2) */
-function scenariosOf(row, mapping) {
+export function scenariosOf(row, mapping) {
   const found = new Set();
   for (const trigger of row.operations ?? []) {
     const scenario = mapping[trigger]?.scenario;
@@ -43,7 +46,7 @@ export function missingWeighted({ voc: value, reason, coverage }) {
 const roleFirings = recentCache(32);
 function firingsOfRole(reference, channel, role) {
   return roleFirings(reference, JSON.stringify([channel, role]), () => (reference.firings ?? [])
-    .filter((firing) => firing.channel === channel && firing.role === role)
+    .filter((firing) => firing.channel === channel && ofRole(role)(firing))
     .sort((left, right) => (left.date < right.date ? -1 : Number(left.date > right.date))));
 }
 
@@ -87,16 +90,18 @@ export function weightedProducts({ voc: total, weight: all, scenarios }, ratings
   });
 }
 
-/** Расчёт VOC 2.1 роли в канале: `(оценки, период) → weightedVoc`. */
-export function weightedMeasure({ reference, channel, role }) {
+/** Срабатывания роли в канале за дни периода. */
+export function firingsIn({ reference, channel, role }, period) {
   const firings = reference ? firingsOfRole(reference, channel, role) : [];
-  return (ratings, period) => {
-    const start = firstFrom(firings, period.from);
-    let end = start;
-    while (end < firings.length && firings[end].date <= period.to) end += 1;
-    return weightedVoc({ ratings, reference, firings: firings.slice(start, end), period, channel, role });
-  };
+  const start = firstFrom(firings, period.from);
+  let end = start;
+  while (end < firings.length && firings[end].date <= period.to) end += 1;
+  return firings.slice(start, end);
 }
+
+/** Расчёт VOC 2.1 роли в канале: `(оценки, период) → weightedVoc`. */
+export const weightedMeasure = ({ reference, channel, role }) => (ratings, period) => (
+  weightedVoc({ ratings, reference, firings: firingsIn({ reference, channel, role }, period), period, channel, role }));
 
 /**
  * `slice` — фильтр оценок дополнительного разреза (регион, сегмент, ОС); веса он не сужает. `weightsOs` — веса только
@@ -105,6 +110,7 @@ export function weightedMeasure({ reference, channel, role }) {
  */
 export function weightedVoc({ ratings, reference, firings, period, channel, role, slice = null, weightsOs = null }) {
   const mapping = reference?.operations?.[channel] ?? {};
+  const sameRole = ofRole(role);
   /* Без сценариев VOC 2.1 не подменяется продуктом: срабатывания и оценки уходят в покрытие, VOC — null с причиной */
   const hasScenarios = Object.values(mapping).some((entry) => entry?.scenario);
   const scenarios = new Map();
@@ -112,7 +118,7 @@ export function weightedVoc({ ratings, reference, firings, period, channel, role
   let firingsWithoutOs = 0;
 
   for (const firing of firings) {
-    if (firing.channel !== channel || firing.role !== role || !inPeriod(firing.date, period)) continue;
+    if (firing.channel !== channel || !sameRole(firing) || !inPeriod(firing.date, period)) continue;
     if (weightsOs && firing.os !== weightsOs) {
       if (!firing.os) firingsWithoutOs += firing.count;
       continue;
@@ -127,7 +133,7 @@ export function weightedVoc({ ratings, reference, firings, period, channel, role
     } else unmappedTriggers.set(firing.trigger, (unmappedTriggers.get(firing.trigger) ?? 0) + firing.count);
   }
 
-  const eligible = ratings.filter((row) => row.channel === channel && row.role === role
+  const eligible = ratings.filter((row) => row.channel === channel && sameRole(row)
     && Number.isFinite(row.mark) && inPeriod(row.appeal_date, period) && (!slice || slice(row)));
   let ratingsWithoutScenario = 0;
   for (const row of eligible) {

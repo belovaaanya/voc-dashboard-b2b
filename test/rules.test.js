@@ -273,8 +273,8 @@ const RULES = [
     allow: {
       'site/css/blocks/feature-rollouts.css': [1, 'план — пунктирная пилюля той же высоты, а не стеклянная полоска'],
     },
-    bad: '.rollout-gap__point { width: var(--status-dot-size); } .feature-gantt__bar { height: var(--glass-bar-height); }',
-    good: '.feature-gantt { --feature-gantt-bar: var(--glass-bar-height); } .rollout-gap__point--outside { width: calc(var(--status-dot-size) + var(--space-2)); }',
+    bad: '.gap-strip__point { width: var(--status-dot-size); } .feature-gantt__bar { height: var(--glass-bar-height); }',
+    good: '.feature-gantt { --feature-gantt-bar: var(--glass-bar-height); } .gap-strip__point--outside { width: calc(var(--status-dot-size) + var(--space-2)); }',
   },
   {
     id: 'funnel-flow-copy',

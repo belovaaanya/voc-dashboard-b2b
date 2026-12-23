@@ -40,6 +40,7 @@
 <link rel="stylesheet" href="css/components/funnel-flow.css">
 <link rel="stylesheet" href="css/components/emotion-icon.css">
 <link rel="stylesheet" href="css/components/glass-bar.css">
+<link rel="stylesheet" href="css/components/gap-table.css">
 <link rel="stylesheet" href="css/components/pointer-glow.css">
 <link rel="stylesheet" href="css/components/snow.css">
 <link rel="stylesheet" href="css/blocks/metrics.css">
@@ -58,6 +59,7 @@
 <link rel="stylesheet" href="css/blocks/rollout.css">
 <link rel="stylesheet" href="css/blocks/role-tiles.css">
 <link rel="stylesheet" href="css/blocks/feature-rollouts.css">
+<link rel="stylesheet" href="css/blocks/voc-compare.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/call-stats.js">
@@ -80,6 +82,7 @@
 <link rel="modulepreload" href="js/blocks/verbatim-cards.js">
 <link rel="modulepreload" href="js/blocks/verbatim-table.js">
 <link rel="modulepreload" href="js/blocks/voc-channel.js">
+<link rel="modulepreload" href="js/blocks/voc-compare.js">
 <link rel="modulepreload" href="js/blocks/voc-segment.js">
 <link rel="modulepreload" href="js/components/badge.js">
 <link rel="modulepreload" href="js/components/chart-timeline.js">
@@ -97,6 +100,7 @@
 <link rel="modulepreload" href="js/components/filter-popover.js">
 <link rel="modulepreload" href="js/components/focus-chip.js">
 <link rel="modulepreload" href="js/components/funnel-flow.js">
+<link rel="modulepreload" href="js/components/gap-table.js">
 <link rel="modulepreload" href="js/components/h-scroll.js">
 <link rel="modulepreload" href="js/components/heat-cell.js">
 <link rel="modulepreload" href="js/components/hover-tooltip.js">
@@ -177,6 +181,7 @@
 <link rel="modulepreload" href="js/core/timeseries.js">
 <link rel="modulepreload" href="js/core/trigger-drift.js">
 <link rel="modulepreload" href="js/core/verbatim.js">
+<link rel="modulepreload" href="js/core/voc-compare.js">
 <link rel="modulepreload" href="js/core/voc-weighted.js">
 <link rel="modulepreload" href="js/core/xls.js">
 <link rel="modulepreload" href="js/core/xlsx.js">
@@ -285,6 +290,11 @@
     <!-- J-151: «VOC ролей» — страница в работе -->
     <div class="page-view" id="page-roles" data-page="roles" hidden>
       <div class="column" id="roles"></div>
+    </div>
+
+    <!-- «VOC 1.0 и 2.1»: сверка двух версий, только режим разработчика -->
+    <div class="page-view" id="page-voc-compare" data-page="voc-compare" hidden>
+      <div class="column" id="voc-compare"></div>
     </div>
 
     <div class="page-view" id="page-incidents" data-page="incidents" hidden>

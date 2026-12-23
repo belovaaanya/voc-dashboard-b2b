@@ -8,10 +8,11 @@ import { compareChart, compareLegend } from '../components/compare-lines.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { delta } from '../components/delta.js';
 import { emptyValue } from '../components/empty-value.js';
+import { gapNode, gapNote, gapTable, gapValue } from '../components/gap-table.js';
 import { pagingButtons } from '../components/paging.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { segmented } from '../components/segmented.js';
-import { emptyTableRow, statusPanel } from '../components/status-panel.js';
+import { statusPanel } from '../components/status-panel.js';
 import { valueDelta } from '../components/value-delta.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { OS_ANDROID, OS_IOS } from '../core/dimensions.js';
@@ -27,7 +28,7 @@ import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
 import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
 import { element } from '../ui/dom.js';
 import { DELTA_SHAPES, GROWTH, valueNode } from './metric-card.js';
-import { GROUPS, gapNode, marksChart } from './rollout-charts.js';
+import { GROUPS, marksChart } from './rollout-charts.js';
 
 const PINS = ['пин', 'пина', 'пинов'];
 const CONFIRM_MS = 4000;
@@ -455,61 +456,34 @@ const CUT_VIEWS = {
 };
 const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
 
-function withCount({ value, count }, format) {
-  const number = element('span', 'rollout-table__value');
-  number.append(value === null ? emptyValue() : format(value));
-  return [number, element('span', 'rollout-table__count', formatCount(count))];
-}
-
-/* Шкала полосок подписана в шапке колонки краями */
-function scaleHead(scale, format) {
-  const node = element('span', 'rollout-scale');
-  node.setAttribute('aria-hidden', 'true');
-  node.append(element('span', null, format(scale.min)), element('span', null, format(scale.max)));
-  return node;
-}
+const withCount = ({ value, count }, format) => gapValue(value === null ? emptyValue() : format(value), formatCount(count));
 
 /* Под разницей — вывод словом: цвета мало. Случайную не подписываем: таких большинство, подпись стала бы шумом */
 function differenceCell(row, view) {
   const nodes = [differenceNode(row.delta, row.verdict, view)];
   if (row.delta !== null && row.verdict !== 'same') {
-    const word = element('span', 'rollout-table__count', VERDICT_WORDS[row.verdict]);
+    const word = gapNote(VERDICT_WORDS[row.verdict]);
     word.setAttribute('aria-hidden', 'true');
     nodes.push(word);
   }
   return nodes;
 }
 
-function gapTable(rows, view, label) {
+function cutTable(rows, view, label) {
   const scale = rows.length ? gapScale(rows, view.limits) : null;
-  const table = element('table', 'rollout-table');
-  const head = element('tr');
-  for (const [text, className] of [[view.first], [null, 'rollout-table__chart'], [GROUPS.inside], [GROUPS.outside], ['Разница']]) {
-    const cell = element(text ? 'th' : 'td', className, text);
-    if (text) cell.scope = 'col';
-    else if (scale) cell.append(scaleHead(scale, view.format));
-    head.append(cell);
-  }
-  const body = element('tbody');
-  for (const row of rows) {
-    const line = element('tr');
-    const name = element('th', null, view.named ? row.name : label(view.dimension, row.name));
-    name.scope = 'row';
-    const direction = row.verdict === 'differs' ? trendOf(view.shape.round(row.delta)) : null;
-    const cells = [gapNode(row, scale, direction ? view.growth[direction] : null), withCount(row.inside, view.format), withCount(row.outside, view.format),
-      differenceCell(row, view)];
-    line.append(name, ...cells.map((content, index) => {
-      const cell = element('td', index === 0 ? 'rollout-table__chart' : null);
-      cell.append(...[content].flat());
-      return cell;
-    }));
-    body.append(line);
-  }
-  if (!rows.length) body.append(emptyTableRow(5, 'Нет данных за период', 'rollout-table__empty'));
-  const thead = element('thead');
-  thead.append(head);
-  table.append(element('caption', 'visually-hidden', `${view.first}: клиенты в раскатке и вне её`), thead, body);
-  return table;
+  return gapTable({
+    caption: `${view.first}: клиенты в раскатке и вне её`,
+    head: [view.first, null, GROUPS.inside, GROUPS.outside, 'Разница'],
+    scale: scale && { scale, format: view.format },
+    empty: 'Нет данных за период',
+    rows: rows.map((row) => {
+      const direction = row.verdict === 'differs' ? trendOf(view.shape.round(row.delta)) : null;
+      return {
+        name: view.named ? row.name : label(view.dimension, row.name),
+        cells: [gapNode(row, scale, direction ? view.growth[direction] : null), withCount(row.inside, view.format), withCount(row.outside, view.format), differenceCell(row, view)],
+      };
+    }),
+  });
 }
 
 export function renderRolloutCuts(block, context) {
@@ -566,6 +540,6 @@ export function renderRolloutCuts(block, context) {
   /* Строка платформы под вкладками есть у всех разрезов: у «Версий» в ней переключатель ОС, у остальных — пустое место той же высоты, и таблица не прыгает */
   const platformRow = element('div', 'rollout-cuts__platforms');
   if (osTabs) platformRow.append(osTabs);
-  body.append(platformRow, element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), gapTable(rows.slice(0, shownRows), view, context.label), paging);
+  body.append(platformRow, element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), cutTable(rows.slice(0, shownRows), view, context.label), paging);
   block.setContent(body);
 }

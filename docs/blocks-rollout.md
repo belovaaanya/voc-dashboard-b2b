@@ -6,7 +6,7 @@
 «Сравнение выборок», адрес `?page=rollout`, статус — в [`features.js`](ui-shell.md#в-проде-и-в-разработке).
 
 Отрисовка — `site/js/blocks/rollout.js` (карточки `rollout`, `rollout-compare`, `rollout-dynamics`, `rollout-cuts`), графики —
-`site/js/blocks/rollout-charts.js` и общий компонент `site/js/components/compare-lines.js`, стили —
+`site/js/blocks/rollout-charts.js` и общие компоненты `site/js/components/compare-lines.js` и `site/js/components/gap-table.js` (таблица «Где разница»), стили —
 `site/css/blocks/rollout.css`, расчёт — `site/js/core/rollout.js`, разбор списка — `site/js/core/pin-list.js`, `site/js/core/xls.js` и
 `site/js/io/pin-file.js`, сохранённые списки — `site/js/state/rollouts.js`.
 

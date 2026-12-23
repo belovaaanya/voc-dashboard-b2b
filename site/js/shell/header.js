@@ -86,8 +86,8 @@ export function filterCaption(dimension, state, label) {
 /* Фильтры, которые показывает страница: счётчик компактной шапки называет только действующие на ней */
 const SLIM_DIMENSIONS = ['segment', 'os'];
 
-function shownDimensions({ month, channelOnly, periodOnly, slim }) {
-  if (month || channelOnly) return [];
+function shownDimensions({ month, channelOnly, unfiltered, periodOnly, slim }) {
+  if (month || channelOnly || unfiltered) return [];
   if (periodOnly) return ['os'];
   return slim ? SLIM_DIMENSIONS : HEADER_DIMENSIONS;
 }
@@ -386,6 +386,7 @@ export function renderHeader(host, context) {
     onFiltersReset,
     slim = false,
     channelOnly = false,
+    unfiltered = false,
     pageChannel = null,
     periodOnly = false,
     month = null,
@@ -421,7 +422,7 @@ export function renderHeader(host, context) {
     const platforms = platformTabs({ dimensions, filters: state.filters, onChange: (values) => onFilterChange('os', values), size: 'lg' });
     if (platforms) barBefore.push(platforms);
     barBefore.push(...cashback);
-  } else if (month || channelOnly) {
+  } else if (month || channelOnly || unfiltered) {
     /* срез страница не сужает — фильтров нет */
   } else if (!slim) {
     const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset);
@@ -488,7 +489,7 @@ export function renderHeader(host, context) {
     name: pageTitle?.text ?? '',
     marker: pageTitle?.compactMarker,
     channel: withFullLabel(element('span', 'shell-head__compact-channel', state.channel), label(CHANNEL_DIMENSION, state.channel)),
-    count: shownDimensions({ month, channelOnly, periodOnly, slim })
+    count: shownDimensions({ month, channelOnly, unfiltered, periodOnly, slim })
       .filter((key) => dimensions.some((dimension) => dimension.key === key) && state.filters?.[key]?.length).length,
   });
   /* Без слотов (тесты, встраивание) строка заголовка и пояснения — в самой шапке, в том же порядке */

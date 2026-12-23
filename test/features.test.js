@@ -105,11 +105,11 @@ test('FT-3 режим разработчика: видно всё, кроме о
   reset();
   mode.setDeveloperAllowed(true);
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout', 'digest', 'voc', 'analyst', 'incidents']);
+  assert.deepEqual(pages, ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout', 'digest', 'voc', 'analyst', 'incidents', 'voc-compare']);
   const incidents = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'incidents');
   assert.ok(incidents.classList.contains('side-nav__link--dev'));
   assert.equal(incidents.querySelector('.tag').textContent, 'В разработке');
-  assert.equal(host.querySelectorAll('.side-nav__dev').length, 6, 'метка только у непроверенного и беты');
+  assert.equal(host.querySelectorAll('.side-nav__dev').length, 7, 'метка только у непроверенного и беты');
   assert.equal(resolvePage('incidents'), 'incidents', 'прямая ссылка открывает страницу');
   assert.equal(resolvePage('roles2'), 'roles', 'прямая ссылка на отложенную страницу — «Главная»');
   assert.equal(host.querySelector('[data-action="view-mode"]').textContent, 'Вид продакта');

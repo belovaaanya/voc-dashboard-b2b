@@ -12,7 +12,7 @@ import { normalizeDetailEvent } from './detail-event.js';
 import { normalizeDriver } from './driver-pick.js';
 import { isDeveloperMode } from './developer-mode.js';
 import { currentRollout } from './rollouts.js';
-import { HOME_PAGE, LOCAL_PERIOD_BLOCKS, PAGES, ROLE_FOCUS_PAGE, ROLE_PAGES, focusInPeriod, withFilter } from './url-state.js';
+import { COMPARE_PAGE, HOME_PAGE, LOCAL_PERIOD_BLOCKS, PAGES, ROLE_FOCUS_PAGE, ROLE_PAGES, focusInPeriod, withFilter } from './url-state.js';
 
 /* J-40: общий период группы аналитики — выбранный день живёт в нём, период прямой речи день не продлевает */
 export const SHARED_PERIOD = 'dynamics';
@@ -90,7 +90,8 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   const focusPeriods = localPeriods[SHARED_PERIOD] ? [localPeriods[SHARED_PERIOD]] : [];
   const channel = pageChannel(requested.page, channels)
     ?? (requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null);
-  const allRoles = dashboardRows(rows, requested, reference);
+  /* Сверка версий — по одним оценкам: VOC 2.1 кэшбек не исключает, поэтому и VOC 1.0 здесь с ним */
+  const allRoles = requested.page === COMPARE_PAGE ? rows : dashboardRows(rows, requested, reference);
   const exported = channelDimensions(allRoles, channel, reference);
   const dimensions = requested.page === 'rollout' ? withRoleChoices(exported) : exported;
   const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus) : requested.roleFocus ?? null;
