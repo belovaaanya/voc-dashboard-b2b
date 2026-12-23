@@ -54,7 +54,7 @@ test('FT-1 у каждой страницы меню — явный статус
   assert.equal(blockShown('unknown-block', true), true);
 });
 
-/* Согласованное владельцем: сюда добавляют только после его явного «выпускаем» (docs/ui-shell.md#в-проде-и-в-разработке) */
+/* Согласованное: сюда добавляют только после ответа участника «открываем» (docs/ui-shell.md#в-проде-и-в-разработке) */
 const APPROVED = {
   pages: ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout'],
   blocks: [
@@ -67,7 +67,7 @@ const APPROVED = {
     'incident-series', 'incident-drop', 'incident-decline', 'feature-rollouts',
   ],
 };
-const NEEDS_APPROVAL = 'состав видимого всем изменился: нужно явное подтверждение владельца, затем правка APPROVED';
+const NEEDS_APPROVAL = 'состав видимого всем изменился: нужен ответ участника «открываем», затем правка APPROVED';
 
 test('продакты видят только согласованные страницы и блоки', () => {
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => pageShown(page, false)).sort(), [...APPROVED.pages].sort(), NEEDS_APPROVAL);
