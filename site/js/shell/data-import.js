@@ -186,7 +186,7 @@ export function confluenceStatus(state) {
   if (state?.state === 'checking') return 'Проверяем Confluence…';
   if (state?.hints?.length) return state.hints.join(' ');
   if (state?.state === 'ok' && state.checked_at) {
-    return [`Проверено ${formatBuildTime(state.checked_at)}`, ...(state.warnings ?? []).map((item) => item.hint)].join('. ');
+    return [`Проверено ${formatBuildTime(state.checked_at)}`, ...(state.warnings ?? []).filter(({ code }) => code !== 'import-unmapped-list').map((item) => item.hint)].join('. ');
   }
   return '';
 }
