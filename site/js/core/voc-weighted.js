@@ -5,8 +5,9 @@
 
 import { recentCache } from './recent.js';
 
-/* Значение `voc` в URL и `vocVersion` в состоянии; VOC 1.0 — отсутствие значения */
+/* `vocVersion` в состоянии; у VOC 2.1 — и `voc` записи плана. Роли считаются по VOC 2.1, VOC 1.0 — выбор разработчика (`voc=1.0` в URL) */
 export const VOC_21 = '2.1';
+export const VOC_10 = '1.0';
 
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
 
@@ -55,6 +56,32 @@ function firstFrom(firings, date) {
     else high = middle;
   }
   return low;
+}
+
+/**
+ * Влияние продуктов на VOC 2.1: на сколько он отличается от VOC 2.1 без сценариев продукта, `W_п × (VOC_п − VOC) / (W − W_п)`.
+ * `mentions` — оценки продукта без повторов: оценка двух его сценариев считается один раз.
+ */
+export function weightedProducts({ voc: total, weight: all, scenarios }, ratings, { reference, channel }) {
+  const mapping = reference?.operations?.[channel] ?? {};
+  const productOfScenario = new Map(scenarios.filter(({ product }) => product).map(({ scenario, product }) => [scenario, product]));
+  const products = new Map();
+  for (const { product, weight, voc } of scenarios) {
+    if (!product) continue;
+    const entry = products.get(product) ?? { key: product, weight: 0, vocSum: 0, mentions: 0 };
+    entry.weight += weight;
+    entry.vocSum += weight * voc;
+    products.set(product, entry);
+  }
+  for (const row of ratings) {
+    const rated = new Set([...scenariosOf(row, mapping)].map((name) => productOfScenario.get(name)).filter(Boolean));
+    for (const product of rated) products.get(product).mentions += 1;
+  }
+  return [...products.values()].map(({ key, weight, vocSum, mentions }) => {
+    const rest = all - weight;
+    const vocWithout = rest > 0 ? (total * all - vocSum) / rest : null;
+    return { key, mentions, voc: vocSum / weight, vocWithout, influence: vocWithout === null ? null : total - vocWithout };
+  });
 }
 
 /** Расчёт VOC 2.1 роли в канале: `(оценки, период) → weightedVoc`. */

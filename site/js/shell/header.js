@@ -23,8 +23,6 @@ import { UNGROUPED, triggerChoices, triggerGroups } from '../components/trigger-
 import { selectionChip } from '../components/focus-chip.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { platformTabs } from '../components/platform-tabs.js';
-import { ruleHint } from '../components/rule-hint.js';
-import { ROLE_AGREEMENT_DATE, roleRule } from '../core/digest.js';
 
 /* J-26: дирекции скрыты в шапке; полный набор измерений расчётов сохраняется. */
 /* Продукт убран (решение пользователя 14.11): он дублирует триггеры — триггер и так сгруппирован по продуктам в своём списке */
@@ -179,7 +177,6 @@ function filterControl(dimension, state, label, onChange, reference) {
     optionId: `filter-${dimension.key}`,
     title: dimension.title,
     options: dimension.listed ?? dimension.options,
-    unavailable: dimension.unavailable,
     selected,
     optionLabel: (value) => label(dimension.key, value),
     choices: dimension.key === 'trigger'
@@ -202,25 +199,8 @@ function filterControl(dimension, state, label, onChange, reference) {
       onChange(dimension.key, []);
     });
     item.append(clear);
-    if (dimension.key === 'role') {
-      const hint = roleFilterHint(state.channel, selected, dimension);
-      if (hint) item.append(hint);
-    }
   }
   return item;
-}
-
-/*
-  Договорённость 19.11: у выбранной в фильтре роли, которую страница ролей считает по своему правилу (Фин.эксперт,
-  Альфа-Босс АБМ), — «i» с этим правилом. Сам фильтр выбирает оценки с этой ролью в выгрузке — подсказка говорит и это.
-  В «Сравнении выборок» фильтр сам считает по правилу (`hint` измерения)
-*/
-function roleFilterHint(channel, selected, { hint }) {
-  const lines = hint ? selected.map(hint).filter(Boolean) : selected.flatMap((role) => {
-    const { rule, special } = roleRule(channel, role);
-    return special ? [[`На странице ролей ${role}:`, ...rule.flat()], [`Фильтр — оценки с ролью ${role} в выгрузке`]] : [];
-  });
-  return lines.length ? ruleHint(`Договорённость от ${ROLE_AGREEMENT_DATE}`, lines) : null;
 }
 
 /* Дайджест считается за календарный месяц: на его странице вместо периода — «Месяц» (неделя 16–22.11) */
@@ -493,7 +473,6 @@ export function renderHeader(host, context) {
   const hosts = [host, titleHost, metaHost].filter(Boolean);
   const focused = hosts.some((node) => node.contains(document.activeElement)) ? document.activeElement : null;
   const focusedRole = focused?.closest?.('.role-switch') ? focused.dataset.action : null;
-  const focusedNotice = Boolean(focused?.closest?.('.shell-head__role-notice'));
   if (titleHost) titleHost.replaceChildren(...headBefore, top);
   if (metaHost) {
     metaHost.replaceChildren(...(metaShown ? [meta] : []));
@@ -524,8 +503,6 @@ export function renderHeader(host, context) {
     const roleHost = titleHost ?? head;
     (roleHost.querySelector(`[data-action="${focusedRole}"]`) ?? roleHost.querySelector('.role-switch__item'))?.focus();
   }
-  /* «Показать НИБ» с пояснением исчезает — фокус на выбранный канал */
-  else if (focusedNotice) focusInBar(head, head.querySelector('.segmented [aria-checked="true"], .segmented [aria-selected="true"], .segmented .is-active'));
   else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
   }

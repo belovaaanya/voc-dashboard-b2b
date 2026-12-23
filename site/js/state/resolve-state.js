@@ -4,7 +4,8 @@ import { dashboardRows } from '../core/cashback.js';
 import { VERSION_CHANNEL } from '../core/antidrivers.js';
 import { MOBILE_CHANNEL, channelDimensions, platformOptions, servableFilters } from '../core/dimensions.js';
 import { blockShown, pageShown } from '../core/features.js';
-import { focusedRole, rowsOfRole, withRoleRules } from '../core/role-focus.js';
+import { focusedRole, rowsOfRole, withRoleChoices } from '../core/role-focus.js';
+import { VOC_10, VOC_21 } from '../core/voc-weighted.js';
 import { normalizedDays } from './chart-selection.js';
 import { periodFromState } from './controls.js';
 import { normalizeDetailEvent } from './detail-event.js';
@@ -45,8 +46,8 @@ function resolvedDetailEvent(requested, channel, focus) {
 
 /*
   «Роли 2»: в шапке только канал, период, ОС и «С кэшбеком», поэтому остальные фильтры среза сняты — невидимый фильтр
-  сужал бы роль молча. Страница роли — роль задана ею; фильтр «Роли» там снят: роль уже выбрана, а Фин.эксперта он
-  считает иначе. На других страницах выбранной роли нет
+  сужал бы роль молча. Страница роли — роль задана ею; фильтр «Роли» там снят: роль уже выбрана.
+  На других страницах выбранной роли нет
 */
 function ofPage(requested) {
   const page = PAGES.includes(requested.page) && pageShown(requested.page, isDeveloperMode()) ? requested.page : HOME_PAGE;
@@ -72,19 +73,18 @@ export function pageChannel(page, channels) {
 }
 
 /*
-  Пока тумблер «в разработке», ссылка с `voc=2.1` открывает продакту VOC 1.0: выключить 2.1 ему нечем.
-  `weighted` — страница считает VOC 2.1: он определён для роли (D-65), поэтому это «Главная» и страницы ролей;
-  на остальных выбор только хранится
+  Без выбора — VOC 2.1; VOC 1.0 — только в режиме разработчика: у продакта нет переключателя, чтобы вернуться со ссылки.
+  `weighted` — страница считает VOC 2.1: он определён для роли (D-65), поэтому это «Главная» и страницы ролей
 */
-function withShownVersion({ vocVersion, weighted: _derived, ...rest }) {
-  if (!vocVersion || !blockShown('voc-21', isDeveloperMode())) return rest;
-  return rest.page === HOME_PAGE || ROLE_PAGES[rest.page] ? { ...rest, vocVersion, weighted: true } : { ...rest, vocVersion };
+function withVersion({ vocVersion: asked, weighted: _derived, ...rest }) {
+  if (asked === VOC_10 && blockShown('voc-toggle', isDeveloperMode())) return { ...rest, vocVersion: VOC_10 };
+  return { ...rest, vocVersion: VOC_21, ...(rest.page === HOME_PAGE || ROLE_PAGES[rest.page] ? { weighted: true } : {}) };
 }
 
 /* Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41) */
 export function resolveState(asked, { rows, reference, channels, fallbackPeriod, manifestPeriod }) {
   /* J-151: страница — из URL; без неё, с неизвестной и «в разработке» вне режима разработчика — «Главная» (`HOME_PAGE`) */
-  const requested = withShownVersion(ofPage(asked));
+  const requested = withVersion(ofPage(asked));
   const period = periodFromState(requested, fallbackPeriod, manifestPeriod);
   const localPeriods = resolveLocalPeriods(requested, manifestPeriod);
   const focusPeriods = localPeriods[SHARED_PERIOD] ? [localPeriods[SHARED_PERIOD]] : [];
@@ -92,9 +92,9 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
     ?? (requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null);
   const allRoles = dashboardRows(rows, requested, reference);
   const exported = channelDimensions(allRoles, channel, reference);
-  const dimensions = requested.page === 'rollout' ? withRoleRules(exported, channel) : exported;
-  const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus, channel) : requested.roleFocus ?? null;
-  const eligible = roleFocus ? rowsOfRole(allRoles, channel, roleFocus, { markup: Boolean(requested.weighted) }) : allRoles;
+  const dimensions = requested.page === 'rollout' ? withRoleChoices(exported) : exported;
+  const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus) : requested.roleFocus ?? null;
+  const eligible = roleFocus ? rowsOfRole(allRoles, channel, roleFocus) : allRoles;
   /* J-21/J-26: ФО и дирекция скрыты в панели, прежние global filters снимаются. Продукт убран из шапки (дублирует
      триггеры): старая ссылка с `product` открывается без ошибки и не сужает срез молча — параметр снимается */
   const { domain: removedDomain, cp: removedDirection, product: removedProduct, ...requestedFilters } = requested.filters ?? {};

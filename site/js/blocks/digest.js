@@ -12,7 +12,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, collidingLabels, filledFrom, buildPlatforms, buildProducts, buildRoles, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
+import { SHOWN_GROUPS, STABILITY_PLAN, buildDigest, collidingLabels, filledFrom, buildPlatforms, buildProducts, buildRoles, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element, overflowTitle } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -20,6 +20,7 @@ import { MONTHS, bindShortWords, formatBucket, formatCount, formatInterval, form
 import { roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
+import { VOC_21 } from '../core/voc-weighted.js';
 import { FEW_RATINGS_NOTE, fewRatingsMark } from '../components/few-ratings.js';
 import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastLines, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planToneValue, setPlanGlow, statusGlow, valueNode } from './metric-card.js';
 import { ratingsForecast } from '../core/forecast.js';
@@ -518,7 +519,7 @@ function rolesOf(context) {
   const build = () => ({ reference, roles: buildRoles({ rows, period, reference, channel: context.state.channel,
     /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
     dataRange: { to: latestDate(context.channelRows) },
-    includeCashback: context.state.includeCashback !== false, version: context.state.vocVersion ?? null }) });
+    includeCashback: context.state.includeCashback !== false, version: context.state.vocVersion === VOC_21 ? VOC_21 : null }) });
   return rolesCache(rows, rolesKey(context), build, (saved) => saved.reference === reference).roles;
 }
 
@@ -539,20 +540,41 @@ function planText(plan) {
   return plan ? ` · план ${formatVoc(plan.min)}–${formatVoc(plan.max)}` : '';
 }
 
-/*
-  Оценки ролей вне четырёх плиток (J-197 их не показывает) — тихой строкой внизу страницы: сколько их всего и у каких ролей
-  больше всего, только числа. Все оценки периода у четырёх ролей — карточки нет
-*/
+const NO_ROLE_NAME = 'Без роли';
+
+function otherRolesTable(others) {
+  const table = element('table', 'roles-others');
+  const head = element('tr');
+  head.append(...['Роль', 'Оценки', 'VOC'].map((text) => Object.assign(element('th', null, text), { scope: 'col' })));
+  const thead = element('thead');
+  thead.append(head);
+  const body = element('tbody');
+  for (const { role, count, voc } of others) {
+    const row = element('tr');
+    const name = element('th', 'roles-others__name', role ?? NO_ROLE_NAME);
+    name.scope = 'row';
+    if (count < MINIMUM_RATINGS) name.append(fewRatingsMark());
+    const value = element('td');
+    value.append(voc === null ? hintedDash(role ? 'нет данных для VOC 2.1' : 'VOC 2.1 без роли не считается: в счётчике срабатываний её нет') : vocText(voc));
+    row.append(name, element('td', null, formatCount(count)), value);
+    body.append(row);
+  }
+  table.append(thead, body);
+  return table;
+}
+
+/** Оценки периода вне четырёх плиток — списком внизу «Главной»; все оценки у четырёх ролей — карточки нет. */
 export function renderOtherRoles(block, context) {
-  const others = rolesOf(context)?.others;
-  block.element.hidden = !others?.total;
+  const others = rolesOf(context)?.others ?? [];
+  block.element.hidden = !others.length;
   /* Скрытая карточка не остаётся в загрузке: каркас ждёт, пока страница дорисуется */
-  if (!others?.total) return block.setContent(element('p', 'roles-others'));
+  if (!others.length) return block.setContent(element('p', 'roles-others'));
   block.setTitle('Другие роли');
   block.setHead();
-  const list = others.top.map(({ role, count }) => `${role} — ${formatCount(count)}`).join(', ');
-  const rest = others.roles > others.top.length ? ` и ещё ${others.roles - others.top.length}` : '';
-  block.setContent(element('p', 'roles-others', bindShortWords(`Ещё ${formatRatings(others.total)} у других ролей: ${list}${rest}`)));
+  const content = element('div', 'roles-others-list');
+  content.append(otherRolesTable(others));
+  if (others.some(({ count }) => count < MINIMUM_RATINGS)) content.append(element('p', 'digest-caption', `* ${FEW_RATINGS_NOTE}`));
+  block.setContent(content);
 }
 
 const roleTitle = ({ month, period }) => (month ? monthTitle(month) : formatInterval(period));
@@ -585,7 +607,7 @@ export function renderRoles(block, context) {
   const span = byMonths(data)
     ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
     : `${weekWindowCaption(data.weekWindow)} ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
-  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`${roleTitle(data)}${roleBase(data)} · ${span}${planText(data.plan)}`)));
+  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`${data.weighted ? 'VOC 2.1 · ' : ''}${roleTitle(data)}${roleBase(data)} · ${span}${planText(data.plan)}`)));
 }
 
 /*
@@ -647,29 +669,8 @@ function roleFactorsNode(role, context) {
   return factors;
 }
 
-/* Роль с особым правилом (Фин.эксперт, Альфа-Босс АБМ) — дата договорённости видна строкой: сейчас считаем так */
-const agreementLine = () => element('span', 'role-card__agreement', `Договорённость от ${ROLE_AGREEMENT_DATE}`);
-
-/* Правило подсчёта роли — видимой подписью под названием; дата договорённости — строкой (`agreement`) или в подсказке */
-export function ruleCaption(rule, { agreement = false } = {}) {
-  const caption = element('span', 'role-card__rule', bindShortWords(rule.map((phrase) => phrase.join(' ')).join('. ')));
-  if (agreement) caption.append(agreementLine());
-  else caption.title = `Договорённость от ${ROLE_AGREEMENT_DATE}`;
-  return caption;
-}
-
-/* Подпись под названием плитки: у `external` правила нет — про Куб сказано в плитке, остаётся только дата */
-const roleNote = (role) => {
-  if (role.external) return agreementLine();
-  return role.rule ? ruleCaption(role.rule, { agreement: role.special }) : null;
-};
-
-/* Альфа-Босс АБМ считается в Кубе: чисел нет не из-за оценок, поэтому всё пояснение — вместе, справа от портрета */
-function externalRoleNote(role) {
-  const note = element('div', 'role-card__external-note');
-  note.append(statusPanel('role-card__none', { title: 'Данные — в Кубе', detail: 'МП Альфа-Босс', look: 'quiet' }), roleNote(role));
-  return note;
-}
+/** Правило подсчёта роли — видимой подписью под названием. */
+export const ruleCaption = (rule) => element('span', 'role-card__rule', bindShortWords(rule.map((phrase) => phrase.join(' ')).join('. ')));
 
 /* Не целый месяц: окно сдвинуто к концу периода или к последней дате с оценками — «последние 5 недель», иначе «недели» */
 const weekWindowCaption = ({ count, shifted }) => (shifted ? `последние ${count} ${plural(count, ['неделя', 'недели', 'недель'])}` : 'недели');
@@ -780,11 +781,12 @@ export const digestRole = (index) => (block, context) => {
   const data = rolesOf(context);
   const role = data?.roles[index];
   block.element.hidden = !role;
-  /* Свечение по плану — как у карточек сегментов (тот же уровень, «Мало оценок» — без); пустая роль и Куб — без */
+  /* Свечение по плану — как у карточек сегментов (тот же уровень, «Мало оценок» — без); пустая роль — без */
   setPlanGlow(block, role?.count ? statusGlow(role.voc, data.plan, role.ratings) : null);
-  if (!role) return;
+  /* В выгрузке нет ни одной роли: скрытая плитка не остаётся в загрузке — каркас ждёт, пока страница дорисуется */
+  if (!role) return block.setContent(element('div', 'role-card'));
   roleTiles.set(index, { block, context });
-  /* Слайд пользователя: портрет — в шапке перед названием, правило подсчёта (договорённость 19.11) — подписью под ним */
+  /* Слайд пользователя: портрет — в шапке перед названием, правило подсчёта — подписью под ним */
   /* Портрет и название ведут на страницу роли (встреча 9.12); портрет — та же ссылка, без второй остановки Tab */
   const page = rolePageOf(role.role);
   const link = (className) => (page ? pageLink(page, className, { onNavigate: context.navigate }) : null);
@@ -795,12 +797,12 @@ export const digestRole = (index) => (block, context) => {
     portrait.setAttribute('aria-hidden', 'true');
     portrait.append(roleAvatar(role.role));
   }
-  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: role.external && !role.count ? externalRoleNote(role) : roleNote(role) });
+  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: ruleCaption(role.rule) });
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
   if (!role.count || role.missing) {
     content.classList.add('role-card--empty');
-    if (!role.external) content.append(statusPanel('role-card__none', role.count
+    content.append(statusPanel('role-card__none', role.count
       ? { title: 'Нет данных для VOC 2.1', detail: role.missing, look: 'quiet' }
       : { title: 'Нет оценок за период', look: 'quiet' }));
     block.setContent(content);
@@ -817,9 +819,7 @@ export const digestRole = (index) => (block, context) => {
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
   /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы */
-  side.append(roleTrend(role, data), data.weighted
-    ? element('p', 'digest-caption', bindShortWords('Драйверы и антидрайверы считаются только для VOC 1.0'))
-    : roleFactorsNode(role, context));
+  side.append(roleTrend(role, data), roleFactorsNode(role, context));
   content.append(lead, side);
   block.setContent(content);
 };

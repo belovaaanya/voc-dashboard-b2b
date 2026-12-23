@@ -17,7 +17,7 @@ import { animateNav } from './nav-motion.js';
 import { BETA, DEV, blockShown, pageShown, pageStatus } from '../core/features.js';
 import { isDeveloperAllowed, isDeveloperMode, isViewingAsProduct, setViewAsProduct } from '../state/developer-mode.js';
 import { switchControl } from '../components/switch.js';
-import { VOC_21 } from '../core/voc-weighted.js';
+import { VOC_10, VOC_21 } from '../core/voc-weighted.js';
 import { tag } from '../components/tag.js';
 import { roleAvatar } from '../components/role-avatar.js';
 import { HOME_PAGE, ROLE_PAGES } from '../state/url-state.js';
@@ -240,10 +240,11 @@ export function viewModeControl(onChange) {
   в свёрнутом меню остаётся дорожка, название и состояние — в подсказке
 */
 function versionControl({ vocVersion, onVersionChange }) {
-  const item = switchControl({ label: 'VOC 2.1', checked: vocVersion === VOC_21, action: 'voc-version', onChange: (on) => onVersionChange?.(on ? VOC_21 : null), labelClass: 'side-nav__label' });
+  const weighted = vocVersion !== VOC_10;
+  const item = switchControl({ label: 'VOC 2.1', checked: weighted, action: 'voc-version', onChange: (on) => onVersionChange?.(on ? VOC_21 : VOC_10), labelClass: 'side-nav__label' });
   item.classList.add('side-nav__version');
-  item.dataset.navTitle = vocVersion === VOC_21 ? 'VOC 2.1 включён' : 'VOC 2.1 выключен';
-  item.dataset.navHint = 'VOC сценариев по числу срабатываний, для всех страниц. Выключен — VOC 1.0, средняя оценка. В разработке: продакты переключатель не видят';
+  item.dataset.navTitle = weighted ? 'VOC 2.1 включён' : 'VOC 2.1 выключен';
+  item.dataset.navHint = 'VOC сценариев по числу срабатываний. Выключен — VOC 1.0, средняя оценка. Продакты переключатель не видят: у них всегда VOC 2.1';
   return item;
 }
 
@@ -290,7 +291,7 @@ export function renderSideNav(host, context) {
     list.append(item);
   }
 
-  const version = context && blockShown('voc-21', developer) ? [versionControl(context)] : [];
+  const version = context && blockShown('voc-toggle', developer) ? [versionControl(context)] : [];
   const foot = element('div', 'side-nav__foot');
   if (context) foot.append(dataPanel(context), copyLinkControl(), methodControl());
   if (isDeveloperAllowed()) foot.append(viewModeControl());

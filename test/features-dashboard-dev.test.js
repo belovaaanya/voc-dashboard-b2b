@@ -143,18 +143,6 @@ test('плитки «Главной»: название роли — ссылк�
   assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ');
 });
 
-test('Альфа-Босс в АБМ: под заголовком — почему страница пуста и переход в НИБ', async () => {
-  go('?page=role-boss&channel=АБМ');
-  await settle();
-  const notice = () => document.body.querySelector('.shell-head__role-notice');
-  assert.match(notice().textContent, /Оценок\sроли\s«Альфа-Босс»\sв\sАБМ\sв\sдашборде\sнет/);
-  assert.match(notice().textContent, /Кубе/);
-  await click(notice().querySelector('.shell-head__role-notice-action'));
-  assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ');
-  assert.equal(pageParam(), 'role-boss');
-  assert.equal(notice(), null, 'в НИБ роль считается по выгрузке — пояснения нет');
-});
-
 test('«Раскатки АБМ» — бета: страница открывается в обоих режимах, метка «Бета» у заголовка страницы', async () => {
   go('?page=features&channel=АБМ');
   await settle();

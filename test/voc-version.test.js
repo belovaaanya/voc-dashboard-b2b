@@ -1,4 +1,4 @@
-/** Переключатель VOC 2.1: меню, плитки ролей и страницы ролей (docs/blocks-digest.md#voc-10-и-voc-21). */
+/** VOC 2.1 по умолчанию и переключатель разработчика: меню, плитки ролей и страницы ролей (docs/blocks-digest.md#voc-10-и-voc-21). */
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
@@ -64,11 +64,7 @@ test('VOC 2.1 плитки — по весу срабатываний: числ�
   assert.deepEqual([old.voc, old.delta, old.missing], [3, -1, null], 'VOC 1.0 прежний');
 });
 
-test('роль VOC 2.1 — по разметке, без правила сегментов; плана VOC 1.0 у неё нет', () => {
-  const role = roleNamed(roles(), 'Фин.эксперт');
-  assert.equal(role.count, 0, 'оценка СБ без роли не входит');
-  assert.equal(role.special, false);
-  assert.equal(roleNamed(roles({ version: null }), 'Фин.эксперт').count, 1, 'VOC 1.0 — договорённость как была');
+test('план у VOC 2.1 свой: план VOC 1.0 вместо него не подставляется', () => {
   assert.equal(roles().plan, null);
   assert.equal(roles({ reference: { ...reference, plan: [...plan, weightedPlan] } }).plan.min, 3.5, 'у VOC 2.1 план свой');
   assert.equal(roles({ version: null }).plan.min, 4);
@@ -104,7 +100,6 @@ const draw = (render, patch) => {
 test('плитка VOC 2.1: число по весам, без данных — причина вместо числа', () => {
   const tile = draw(digestRole(2));
   assert.match(tile.querySelector('.metric__value').textContent, /^4\.00/);
-  assert.equal(tile.querySelector('.role-card__factors'), null, 'влияние продуктов — мера VOC 1.0');
   const empty = draw(digestRole(2), { reference: { operations, plan } });
   assert.equal(empty.querySelector('.metric__value'), null);
   assert.match(empty.textContent, /Нет данных для VOC 2\.1/);
@@ -118,7 +113,7 @@ const toggleOf = (state, patch = {}) => {
   return host.querySelectorAll('[role="switch"]').find(({ dataset }) => dataset.action === 'voc-version');
 };
 
-test('переключатель VOC 2.1 один на дашборд — в боковом меню; в обычном режиме его нет', () => {
+test('переключатель VOC 2.1 — в боковом меню режима разработчика; в обычном режиме его нет', () => {
   const changes = [];
   const flip = (state, checked) => {
     const input = toggleOf(state, { onVersionChange: (version) => changes.push(version) });
@@ -126,9 +121,9 @@ test('переключатель VOC 2.1 один на дашборд — в б�
     input.checked = checked;
     input.dispatch('change');
   };
-  flip({}, true);
+  flip({ vocVersion: '1.0' }, true);
   flip({ vocVersion: '2.1' }, false);
-  assert.deepEqual(changes, ['2.1', null]);
+  assert.deepEqual(changes, ['2.1', '1.0']);
   for (const page of ['role-owner', 'voc', 'features']) assert.ok(toggleOf({}, { page }), page);
   assert.deepEqual(draw(renderRoles).querySelectorAll('[role="tab"]').map((tab) => tab.dataset.label), ['Недели', 'Месяцы'], 'в карточке ролей его больше нет');
   setDeveloperAllowed(false);
@@ -138,19 +133,18 @@ test('переключатель VOC 2.1 один на дашборд — в б�
 const resolvedOn = (query) => resolveState(readState(query), { rows: [...rows, rated('2026-05-12', 5, CASHBACK)], reference, channels: ['НИБ'],
   fallbackPeriod: null, manifestPeriod: { from: '2026-04-01', to: '2026-05-31', current: '2026-05' } });
 
-test('VOC 2.1 действует на «Главной» и страницах ролей, на остальных выбор только хранится', () => {
-  const on = (page) => resolvedOn(`?voc=2.1&page=${page}&from=2026-05-01&to=2026-05-31`).state;
+test('без выбора «Главная» и страницы ролей считают VOC 2.1, страницы по всем ролям — VOC 1.0', () => {
+  const on = (page, query = '') => resolvedOn(`?page=${page}&from=2026-05-01&to=2026-05-31${query}`).state;
   for (const page of ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss']) assert.equal(on(page).weighted, true, page);
   for (const page of ['voc', 'analyst', 'incidents', 'rollout']) assert.deepEqual([on(page).vocVersion, on(page).weighted], ['2.1', undefined], page);
-  assert.equal(resolvedOn('?page=roles&from=2026-05-01&to=2026-05-31').state.weighted, undefined);
+  assert.deepEqual([on('roles', '&voc=1.0').vocVersion, on('roles', '&voc=1.0').weighted], ['1.0', undefined]);
 });
 
-test('страница роли в VOC 2.1: роль по разметке и с кэшбеком, выбор «С кэшбеком» сохранён', () => {
+test('страница роли: роль по разметке в обоих расчётах; VOC 2.1 — с кэшбеком, выбор «С кэшбеком» сохранён', () => {
   const count = (query) => resolvedOn(`?from=2026-05-01&to=2026-05-31&${query}`).eligible.filter(({ appeal_date: date }) => date >= may.from).length;
-  assert.equal(count('page=role-finexpert'), 1, 'VOC 1.0 — по правилу сегментов');
-  assert.equal(count('page=role-finexpert&voc=2.1'), 0);
-  assert.equal(count('page=role-accountant&cashback=0&voc=2.1') - count('page=role-accountant&cashback=0'), 1);
-  assert.equal(resolvedOn('?page=role-accountant&cashback=0&voc=2.1&from=2026-05-01&to=2026-05-31').state.includeCashback, false);
+  assert.deepEqual([count('page=role-finexpert'), count('page=role-finexpert&voc=1.0')], [0, 0], 'оценка СБ без роли не входит');
+  assert.equal(count('page=role-accountant&cashback=0') - count('page=role-accountant&cashback=0&voc=1.0'), 1);
+  assert.equal(resolvedOn('?page=role-accountant&cashback=0&from=2026-05-01&to=2026-05-31').state.includeCashback, false);
 });
 
 const may = { from: '2026-05-01', to: '2026-05-31' };
@@ -187,16 +181,15 @@ test('линия «Динамики» роли — те же веса, что у
   assert.deepEqual([point.voc, point.damage], [4, null]);
 });
 
-test('ссылка хранит VOC 2.1, неизвестная версия и скрытый тумблер дают VOC 1.0', () => {
-  assert.match(toSearch({ filters: {}, vocVersion: '2.1' }), /voc=2\.1/);
-  assert.equal(readState('?voc=2.1').vocVersion, '2.1');
-  assert.equal(readState('?voc=2.0').vocVersion, undefined);
-  const manifestPeriod = { from: '2026-04-01', to: '2026-05-31', current: '2026-05' };
-  const resolved = () => resolveState(readState('?voc=2.1&from=2026-05-01&to=2026-05-31'),
-    { rows, reference, channels: ['НИБ'], fallbackPeriod: null, manifestPeriod }).state.vocVersion;
-  assert.equal(resolved(), '2.1');
+test('ссылка хранит только VOC 1.0; продакту она открывает VOC 2.1', () => {
+  assert.match(toSearch({ filters: {}, vocVersion: '1.0' }), /voc=1\.0/);
+  assert.doesNotMatch(toSearch({ channel: 'НИБ', filters: {}, vocVersion: '2.1' }), /voc=/);
+  assert.equal(readState('?voc=1.0').vocVersion, '1.0');
+  assert.equal(readState('?voc=2.1').vocVersion, undefined);
+  const resolved = () => resolvedOn('?page=roles&voc=1.0&from=2026-05-01&to=2026-05-31').state;
+  assert.equal(resolved().vocVersion, '1.0');
   setDeveloperAllowed(false);
-  assert.equal(resolved(), undefined);
+  assert.deepEqual([resolved().vocVersion, resolved().weighted], ['2.1', true]);
 });
 
 test('лист срабатываний в справочнике необязателен, но обязан быть массивом', () => {
@@ -210,9 +203,17 @@ test('неделя с оценками без VOC 2.1 называет прич�
   assert.match(rolePointTitle({ ...point, voc: 4 }, false), /VOC 4,00/);
 });
 
-test('Альфа-Босс АБМ с оценками в другом месяце — пустой месяц, а не «Данные — в Кубе»', () => {
-  const boss = [rated('2026-04-14', 5, PAYMENT, 'Альфа-Босс'), rated('2026-05-14', 5, PAYMENT)].map((row) => ({ ...row, channel: 'АБМ' }));
-  const external = (list) => roleNamed(roles({ rows: list, channel: 'АБМ' }), 'Альфа-Босс').external;
-  assert.equal(external(boss), false);
-  assert.equal(external(boss.slice(1)), true, 'оценок роли в выгрузке нет совсем');
+test('список других ролей: VOC 2.1 роли — по её срабатываниям, у оценок без роли его нет', () => {
+  const lpr = [rated('2026-05-12', 5, PAYMENT, 'ЛПР'), rated('2026-05-12', 1, STATEMENT, 'ЛПР'), rated('2026-05-12', 1, STATEMENT, 'Аудитор')];
+  const { others } = roles({ rows: [...rows, ...lpr], reference: { ...reference, firings: [...firings, fired('2026-05-12', PAYMENT, 300, 'ЛПР'), fired('2026-05-12', STATEMENT, 100, 'ЛПР')] } });
+  assert.deepEqual(others, [{ role: 'ЛПР', count: 2, voc: 4 }, { role: 'Аудитор', count: 1, voc: null }, { role: null, count: 1, voc: null }]);
+});
+
+test('драйверы плитки VOC 2.1 — по срабатываниям: число оценок продукта на влияние не действует', () => {
+  const many = (count, mark, trigger) => Array.from({ length: count }, () => rated('2026-05-12', mark, trigger));
+  const role = roleNamed(roles({ rows: [...many(40, 5, PAYMENT), ...many(160, 3, STATEMENT)] }), 'Бухгалтер');
+  close(role.voc, 4.5);
+  assert.deepEqual(role.drivers.map(({ key, mentions, influence }) => [key, mentions, influence]), [['Платежи', 40, 1.5]]);
+  assert.deepEqual(role.antidrivers.map(({ key, vocWithout, influence }) => [key, vocWithout, influence]), [['Выписка', 5, -0.5]]);
+  assert.deepEqual(roleNamed(roles({ rows: many(60, 5, PAYMENT), reference: { ...reference, firings: [] } }), 'Бухгалтер').drivers, [], 'без счётчика влияния нет');
 });

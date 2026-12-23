@@ -464,20 +464,19 @@ test('the roles caption SHOULD name the chosen period and its base; the step swi
   assert.match(draw(quarter, digestRole(0)).textContent, /Нет\sоценок\sза\sпериод/);
 });
 
-test('roles SHOULD count the month ratings of roles outside the four tiles, top-3 by count', () => {
-  const at = (date, role) => fact(date, 5, { role });
+test('список внизу «Главной»: каждая роль вне плиток с числом и VOC, ЛПР — тоже, последней — оценки без роли', () => {
+  const at = (date, role, mark = 5) => fact(date, mark, { role });
   const rows = [
-    at('2026-05-10', 'Бухгалтер'),
-    ...['Сотрудник', 'Сотрудник', 'Руководитель', 'Руководитель', 'Руководитель', 'Кассир', 'Аудитор', 'Аудитор'].map((role) => at('2026-05-11', role)),
-    at('2026-04-11', 'Курьер'),
-    at('2026-05-12', null),
+    at('2026-05-10', 'Бухгалтер'), at('2026-05-10', 'Фин.эксперт'),
+    at('2026-05-11', 'ЛПР', 4), at('2026-05-11', 'ЛПР', 5), at('2026-05-11', 'Сотрудник', 3), at('2026-05-11', 'Аудитор', 2),
+    at('2026-05-12', null, 1), at('2026-05-12', null, 2), at('2026-05-12', null, 3), at('2026-04-11', 'Курьер'),
   ];
-  const { others } = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' });
-  assert.equal(others.total, 8, 'только месяц, только роли вне четырёх; оценки без роли не считаются');
-  assert.equal(others.roles, 4);
-  assert.deepEqual(others.top, [{ role: 'Руководитель', count: 3 }, { role: 'Аудитор', count: 2 }, { role: 'Сотрудник', count: 2 }], 'три первые по числу, при равенстве — по алфавиту');
-  assert.deepEqual(buildRoles({ rows: [at('2026-05-10', 'Бухгалтер')], period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' }).others, { total: 0, roles: 0, top: [] },
-    'все оценки — у четырёх ролей: строки нет');
+  const built = (list) => buildRoles({ rows: list, period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' });
+  const { roles, others } = built(rows);
+  assert.deepEqual(others, [{ role: 'ЛПР', count: 2, voc: 4.5 }, { role: 'Аудитор', count: 1, voc: 2 }, { role: 'Сотрудник', count: 1, voc: 3 }, { role: null, count: 3, voc: 2 }]);
+  const counted = [...roles, ...others].reduce((sum, { count }) => sum + count, 0);
+  assert.equal(counted, 9, 'плитки и список вместе — все оценки месяца');
+  assert.deepEqual(built(rows.slice(0, 2)).others, [], 'все оценки — у четырёх ролей');
 });
 
 test('digest weeks SHOULD end at the week of the last data date in an unfinished month, with as many weeks as a full month', () => {
@@ -593,81 +592,59 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с\u00a0ОС/, 'признак не вычислен — тире');
 });
 
-test('ЛПР SHOULD be hidden on the roles page and SHOULD NOT merge into Альфа-Босс', () => {
-  const at = (date, role, mark = 5) => fact(date, mark, { role });
-  const rows = [at('2026-05-10', 'Альфа-Босс', 4), at('2026-05-10', 'ЛПР', 1), at('2026-05-11', 'ЛПР', 1), at('2026-05-11', 'Сотрудник')];
-  /* НИБ: Альфа-Босс АБМ с 19.11 считается в Кубе, а в НИБ — по своей роли выгрузки */
-  const { roles, others } = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'НИБ' });
-  assert.ok(!roles.some(({ role }) => role === 'ЛПР'), 'плитки ЛПР нет');
-  assert.equal(roles.find(({ role }) => role === 'Альфа-Босс').count, 1, 'оценки ЛПР не входят в Альфа-Босс');
-  assert.deepEqual(others, { total: 1, roles: 1, top: [{ role: 'Сотрудник', count: 1 }] }, 'ЛПР нет и в строке других ролей');
-  const onlyLpr = buildRoles({ rows: [at('2026-05-10', 'ЛПР')], period: monthPeriod('2026-05'), reference: null, channel: 'НИБ' });
-  assert.deepEqual(onlyLpr.roles, [], 'только ЛПР в канале — страница пустая, как без четырёх ролей');
-  assert.equal(onlyLpr.others.total, 0);
-});
-
-test('договорённость 19.11: Фин.эксперт — СБ и КИБ, в НИБ роль и без роли, в АБМ только без роли; Альфа-Босс АБМ — в Кубе', () => {
+test('роль — только по разметке: сегмент и оценки без роли на плитки не влияют, канал — тоже', () => {
   const at = (segment, role, mark = 5) => fact('2026-05-10', mark, { segment, role });
-  const rows = [at('СБ', 'Фин.эксперт'), at('КИБ', null), at('ММБ', null), at('ММБ', 'Фин.эксперт'), at('СБ', 'Альфа-Босс', 4), at('КИБ', 'Бухгалтер')];
-  const tile = (channel, name) => buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel }).roles.find(({ role }) => role === name);
-  assert.equal(tile('НИБ', 'Фин.эксперт').count, 2, 'НИБ: роль Фин.эксперт и без роли, только СБ и КИБ');
-  assert.equal(tile('АБМ', 'Фин.эксперт').count, 1, 'АБМ: только без роли в СБ и КИБ');
-  assert.ok(tile('НИБ', 'Фин.эксперт').rule && tile('АБМ', 'Фин.эксперт').rule, 'правило — в подсказке плитки');
-  assert.equal(tile('НИБ', 'Альфа-Босс').count, 1, 'НИБ: Альфа-Босс по своей роли');
-  assert.deepEqual(tile('НИБ', 'Альфа-Босс').rule, [['Оценки с ролью ALFA_BOSS', 'во всех сегментах']], 'обычная роль — тоже с правилом');
-  assert.equal(roleRule('НИБ', 'Альфа-Босс').special, false, 'обычная роль — не особая: у чипа фильтра подсказки нет');
-  assert.equal(roleRule('НИБ', 'Фин.эксперт').special, true);
-  const boss = tile('АБМ', 'Альфа-Босс');
-  assert.equal(boss.count, 0, 'АБМ: Альфа-Босс считается в Кубе — чисел из выгрузки нет');
-  assert.ok(boss.external);
-  assert.equal(tile('АБМ', 'Бухгалтер').count, 1, 'остальные роли — по своей роли');
-  assert.equal(roleRule('ЮЛ', 'Фин.эксперт').special, false, 'канал без договорённости — роль выгрузки');
+  const rows = [at('СБ', 'Фин.эксперт'), at('ММБ', 'Фин.эксперт'), at('КИБ', null), at('СБ', null), at('СБ', 'Альфа-Босс', 4), at('СБ', 'ЛПР', 1), at('КИБ', 'Бухгалтер')];
+  for (const channel of ['НИБ', 'АБМ']) {
+    const { roles } = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel });
+    assert.deepEqual(roles.map(({ role, count }) => [role, count]), [['Предприниматель', 0], ['Альфа-Босс', 1], ['Бухгалтер', 1], ['Фин.эксперт', 2]], channel);
+    assert.equal(roles[1].voc, 4, 'ЛПР не входит в Альфа-Босс');
+  }
+  assert.deepEqual(roleRule('Фин.эксперт').rule, [['Оценки с ролью ALFA_STANDARD', 'во всех сегментах']]);
 });
 
-test('договорённость 19.11: оценка с ролью, которую не считает ни одна плитка, — в «Другие роли»; Альфа-Босс АБМ — нет', () => {
-  const at = (segment, role) => fact('2026-05-10', 5, { segment, role });
-  const rows = [at('СБ', 'Фин.эксперт'), at('СБ', 'Фин.эксперт'), at('КИБ', null), at('ММБ', 'Фин.эксперт'), at('СБ', 'Альфа-Босс'), at('СБ', 'Сотрудник'), at('СБ', 'Бухгалтер')];
-  const others = (channel) => buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel }).others;
-  assert.deepEqual(others('АБМ'), { total: 4, roles: 2, top: [{ role: 'Фин.эксперт', count: 3 }, { role: 'Сотрудник', count: 1 }] },
-    'АБМ: ALFA_STANDARD не входит в плитку Фин.эксперта — видна в других ролях; Альфа-Босс считается в Кубе — не здесь');
-  assert.deepEqual(others('НИБ'), { total: 2, roles: 2, top: [{ role: 'Сотрудник', count: 1 }, { role: 'Фин.эксперт', count: 1 }] },
-    'НИБ: Фин.эксперт вне СБ и КИБ — в других ролях, в СБ и КИБ — в плитке');
-});
-
-test('АБМ Alfa-Boss tile SHOULD mention the Cube once; other tiles keep their rule caption', async () => {
+async function rolesPage() {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
-  const { digestRole } = await import('../site/js/blocks/digest.js');
-  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
-  const tile = (name) => {
-    const block = createBlock({ title: 'Роль' });
-    digestRole(ROLE_ORDER.indexOf(name))(block, context);
-    return block.element;
-  };
-  const boss = tile('Альфа-Босс');
-  assert.equal(boss.textContent.match(/Куб/g).length, 1);
-  assert.equal(boss.querySelectorAll('.role-card__rule').length, 0);
-  assert.equal(tile('Бухгалтер').querySelectorAll('.role-card__rule').length, 1);
+  const blocks = await import('../site/js/blocks/digest.js');
+  return { ...blocks, createBlock };
+}
+const abmMay = (channelRows) => ({ channelRows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code });
+
+test('Альфа-Босс АБМ с одной оценкой — обычная плитка: VOC, правило по разметке, без упоминания Куба и даты договорённости', async () => {
+  const { createBlock, digestRole } = await rolesPage();
+  const block = createBlock({ title: 'Роль' });
+  digestRole(ROLE_ORDER.indexOf('Альфа-Босс'))(block, abmMay([fact('2026-05-10', 5, { role: 'Альфа-Босс' })]));
+  assert.match(block.element.querySelector('.metric__value').textContent, /^5\.00/);
+  assert.match(block.element.querySelector('.role-card__rule').textContent.replaceAll('\u00a0', ' '), /^Оценки с ролью ALFA_BOSS во всех сегментах$/);
+  assert.doesNotMatch(block.element.textContent, /Куб|Договорённость/);
 });
 
-test('дата договорённости видна строкой на плитках с особым правилом — Фин.эксперт и Альфа-Босс АБМ, у обычной роли — в подсказке', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { createBlock } = await import('../site/js/shell/block.js');
-  const { digestRole } = await import('../site/js/blocks/digest.js');
-  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
-  const agreement = (name) => {
-    const block = createBlock({ title: 'Роль' });
-    digestRole(ROLE_ORDER.indexOf(name))(block, context);
-    return block.element.querySelectorAll('.role-card__agreement').map((node) => node.textContent);
-  };
-  assert.deepEqual(agreement('Фин.эксперт'), ['Договорённость от 19.11']);
-  assert.deepEqual(agreement('Альфа-Босс'), ['Договорённость от 19.11'], 'у плитки «Данные — в Кубе» правила нет, дата — есть');
-  assert.deepEqual(agreement('Бухгалтер'), [], 'positive control: обычная роль без строки');
+test('список других ролей: строка на роль, «Без роли» последней, «*» у малой выборки; нет таких оценок — карточки нет', async () => {
+  const { createBlock, renderOtherRoles } = await rolesPage();
+  const block = createBlock({ title: 'Другие роли' });
+  const many = (count, role, mark) => Array.from({ length: count }, () => fact('2026-05-10', mark, { role }));
+  renderOtherRoles(block, abmMay([...many(1, 'Бухгалтер', 5), ...many(3, 'ЛПР', 4), ...many(400, null, 5)]));
+  const lines = block.element.querySelector('.roles-others').nodes.flatMap(({ nodes }) => nodes).map((row) => row.nodes.map((cell) => cell.textContent));
+  assert.deepEqual(lines, [['Роль', 'Оценки', 'VOC'], ['ЛПР*', '3', '4,00'], ['Без роли', '400', '5,00']]);
+  assert.match(block.element.textContent, /Мало оценок/);
+  renderOtherRoles(block, abmMay(many(1, 'Бухгалтер', 5)));
+  assert.equal(block.element.hidden, true);
 });
 
-test('плитка роли: свечение по плану как у сегментов, без него при малой выборке, пустой роли и Кубе; VOC с точкой', async () => {
+test('в выгрузке нет ни одной роли — скрытая плитка не остаётся в загрузке', async () => {
+  const { createBlock, digestRole } = await rolesPage();
+  const { LOADING } = await import('../site/js/shell/block.js');
+  const block = createBlock({ title: 'Роль' });
+  block.setState(LOADING);
+  assert.ok(block.element.querySelector('.state--loading'), 'positive control: до отрисовки — загрузка');
+  digestRole(0)(block, abmMay([fact('2026-05-10', 5, { role: null })]));
+  assert.equal(block.element.hidden, true);
+  assert.equal(block.element.querySelector('.state--loading'), null);
+});
+
+test('плитка роли: свечение по плану как у сегментов, без него при малой выборке и пустой роли; VOC с точкой', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
@@ -683,7 +660,6 @@ test('плитка роли: свечение по плану как у сегм
   assert.equal(render(ratings(420, 5)).dataset.planGlow, 'above');
   assert.equal(render(ratings(5, 3)).dataset.planGlow, undefined, 'мало оценок — без свечения (D-25)');
   assert.equal(render(ratings(420, 3), 0).dataset.planGlow, undefined, 'у роли без оценок свечения нет');
-  assert.equal(render(ratings(420, 3), 1).dataset.planGlow, undefined, 'Альфа-Босс АБМ — в Кубе, без свечения');
   const value = render(ratings(420, 3)).querySelector('.metric__value');
   assert.equal(value.textContent, '3.00 — ниже плана', 'крупный VOC плитки — с точкой (исключение из D-20), слово плана на месте');
 });

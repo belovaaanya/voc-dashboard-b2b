@@ -19,7 +19,7 @@ import { roundImpact } from './round.js';
 import { MINIMUM_RATINGS, sampleSufficiency } from './sufficiency.js';
 import { damageOf, negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
-import { VOC_21, missingWeighted, weightedMeasure } from './voc-weighted.js';
+import { VOC_21, missingWeighted, weightedMeasure, weightedProducts } from './voc-weighted.js';
 
 /* План руководства по стабильности: урон «Сбоев / тех. проблем» не сильнее −0,055 пункта VOC в месяц. Может меняться */
 export const STABILITY_PLAN = -0.055;
@@ -272,7 +272,7 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
 /** Продукты месяца канала: VOC с поправкой и три сильнейших драйвера и антидрайвера по влиянию на него, как на плитках ролей. */
 export function buildProducts({ rows, month, reference }) {
   const current = dashboardRows(inMonth(rows, month), { includeCashback: false }, reference);
-  return { voc: voc(current), ...productFactors(current, reference, (influence) => roundImpact(influence) !== 0) };
+  return { voc: voc(current), ...strongestProducts(ratedProducts(current, reference), current.length, (influence) => roundImpact(influence) !== 0) };
 }
 
 /**
@@ -380,78 +380,29 @@ export function markSpread(rows) {
 /*
   VOC ролей — плитка на роль клиента в канале за период шапки: VOC по переключателю «С кэшбеком» и дельтой к прошлому периоду,
   оценки с дельтой, линии по неделям и по месяцам с коридором плана канала и продукты периода:
-  топ-3 драйвера и топ-3 антидрайвера по влиянию (`productFactors`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
+  топ-3 драйвера и топ-3 антидрайвера по влиянию (`strongestProducts`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
 */
 export const ROLE_ORDER = ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'];
 export const ROLE_SLOTS = ROLE_ORDER.length;
-/*
-  ЛПР — отдельная роль выгрузки (`LPR`), не Альфа-Босс: в фильтре «Роли» и таблицах она есть, на странице ролей её нет
-  ни плиткой, ни в строке других ролей (J-415)
-*/
-export const ROLES_PAGE_HIDDEN = ['ЛПР'];
 
-/*
-  Договорённость 19.11 о подсчёте ролей. Предприниматель, Бухгалтер и Альфа-Босс НИБ — оценки со своей ролью.
-  Фин.эксперт — только сегменты СБ и КИБ: в НИБ оценки с ролью Фин.эксперт (Альфа-Стандарт) и без роли, в АБМ — только
-  без роли. Альфа-Босс АБМ считается в Кубе (МП Альфа-Босс): в выгрузке этих данных нет, плитка без чисел (`external`).
-  `rule` — фразы подписи под названием роли на страницах ролей (на «VOC ролей» — кроме `external`) и подсказки у
-  чипа фильтра «Роли» (только у роли с особым правилом, `special`: у остальных фильтр и страница считают одинаково).
-  У обычной роли — код выгрузки, как её называют другие дашборды: русское название уже стоит в заголовке плитки
-*/
-export const ROLE_AGREEMENT_DATE = '19.11';
+/* Роль — только по разметке выгрузки: код — как её называют другие дашборды, русское название уже стоит в заголовке плитки */
 const ROLE_CODES = { Предприниматель: 'ENTREPRENEUR', Бухгалтер: 'ACCOUNTANT', 'Альфа-Босс': 'ALFA_BOSS', 'Фин.эксперт': 'ALFA_STANDARD' };
-const FIN_EXPERT_SEGMENTS = ['СБ', 'КИБ'];
-const finExpertSegment = (row) => FIN_EXPERT_SEGMENTS.includes(row.segment);
-const ROLE_RULES = {
-  НИБ: {
-    'Фин.эксперт': {
-      match: (row) => finExpertSegment(row) && (!row.role || row.role === 'Фин.эксперт'),
-      rule: [['Сегменты СБ и КИБ: роль Фин.эксперт', '(Альфа-Стандарт, ALFA_STANDARD)', 'и оценки без роли']],
-    },
-  },
-  АБМ: {
-    'Фин.эксперт': { match: (row) => finExpertSegment(row) && !row.role, rule: [['Сегменты СБ и КИБ: оценки без роли']] },
-    'Альфа-Босс': { match: () => false, external: true, rule: [['Считается в Кубе: МП Альфа-Босс'], ['В выгрузке дашборда этих данных нет']] },
-  },
-};
 
-export const markupRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']], special: false, external: false });
+/** Правило роли: `match` — попадает ли оценка в плитку, `rule` — фразы подписи под названием. */
+export const roleRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']] });
 
-/**
- * Правило роли в канале: `match` — попадает ли оценка в плитку, `rule` — фразы подсказки, `special` — правило отличается
- * от «оценки с этой ролью» (тогда подсказка есть и у чипа фильтра).
- */
-export function roleRule(channel, role) {
-  const special = ROLE_RULES[channel]?.[role];
-  const plain = markupRule(role);
-  return {
-    match: special?.match ?? plain.match,
-    rule: special?.rule ?? plain.rule,
-    special: Boolean(special),
-    external: Boolean(special?.external),
-  };
-}
-
-/*
-  Оценки периода у ролей вне четырёх плиток (J-197 их не показывает): всего и первые OTHER_ROLES_SHOWN по числу оценок —
-  тихой строкой внизу страницы, чтобы эти оценки не пропадали из виду. Оценки без роли и скрытых ролей сюда не входят.
-  С договорённости 19.11 «другая» — оценка с ролью, которую не считает ни одна плитка по правилам канала (`rules`): так
-  сюда попадает и роль из четырёх вне своего правила — ALFA_STANDARD в АБМ, Фин.эксперт НИБ вне СБ и КИБ. Роль, которая
-  считается вне выгрузки (`external`, Альфа-Босс АБМ — в Кубе), сюда не входит: она учтена там
-*/
-const OTHER_ROLES_SHOWN = 3;
-function otherRoles(rows, rules) {
-  const counted = (row) => [...rules.values()].some(({ match }) => match(row));
-  const counts = new Map();
+/** Оценки периода вне четырёх плиток: роли по убыванию числа оценок, последней — `role: null`, оценки без роли. */
+function otherRoles(rows, measure) {
+  const groups = new Map();
   for (const row of rows) {
-    const { role } = row;
-    if (!role || ROLES_PAGE_HIDDEN.includes(role) || rules.get(role)?.external || counted(row)) continue;
-    counts.set(role, (counts.get(role) ?? 0) + 1);
+    const role = row.role || null;
+    if (ROLE_ORDER.includes(role)) continue;
+    if (!groups.has(role)) groups.set(role, []);
+    groups.get(role).push(row);
   }
-  const top = [...counts].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))
-    .map(([role, count]) => ({ role, count }));
-  return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
+  return [...groups].map(([role, ratings]) => ({ role, count: ratings.length, voc: measure(role, ratings) }))
+    .sort((left, right) => Number(left.role === null) - Number(right.role === null) || right.count - left.count || left.role.localeCompare(right.role, 'ru'));
 }
 
 /* Продукты по влиянию на VOC выборки (роль или канал) за период — та же мера, что «Влияние» ключевых срезов (J-135); без порога с обеих
@@ -459,13 +410,15 @@ function otherRoles(rows, rules) {
 const PRODUCT_FACTORS = 3;
 const PRODUCT_PLACEHOLDERS = new Set([UNLABELLED, UNMAPPED]);
 const beyondNeutral = (influence) => Math.abs(influence) >= INFLUENCE_NEUTRAL;
-function productFactors(rows, reference, noticeable = beyondNeutral) {
+function ratedProducts(rows, reference) {
   const total = voc(rows);
-  const products = breakdown(rows, (row) => PRODUCT.values(row, reference))
-    .filter(({ key, mentions }) => !PRODUCT_PLACEHOLDERS.has(key) && !ignoredCauseKey('product', key)
-      && mentions >= MIN_CANDIDATE_RATINGS && rows.length - mentions >= MIN_CANDIDATE_RATINGS)
-    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, total) }))
-    .filter(({ influence }) => influence !== null && noticeable(influence));
+  return breakdown(rows, (row) => PRODUCT.values(row, reference))
+    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, total) }));
+}
+
+function strongestProducts(measured, size, noticeable = beyondNeutral) {
+  const products = measured.filter(({ key, mentions, influence }) => !PRODUCT_PLACEHOLDERS.has(key) && !ignoredCauseKey('product', key)
+    && mentions >= MIN_CANDIDATE_RATINGS && size - mentions >= MIN_CANDIDATE_RATINGS && influence !== null && noticeable(influence));
   const strongest = (sign) => products.filter(({ influence }) => influence * sign > 0)
     .sort((left, right) => (right.influence - left.influence) * sign)
     .slice(0, PRODUCT_FACTORS);
@@ -544,8 +497,7 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
   const weekBuckets = monthsOnly ? [] : weekBucketsOf(rows, lineWeeks);
   const byMonth = new Map(trendMonths.map((key) => [key, inMonth(rows, key)]));
   /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за период», а не дыра */
-  const rules = new Map(ROLE_ORDER.map((role) => [role, weighted ? markupRule(role) : roleRule(channel, role)]));
-  const roles = rows.some((row) => [...rules.values()].some(({ match }) => match(row))) ? ROLE_ORDER : [];
+  const roles = rows.some(({ role }) => ROLE_ORDER.includes(role)) ? ROLE_ORDER : [];
   return {
     channel,
     month,
@@ -557,11 +509,12 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
     comparedTo: metricsBase(previousRange, channelRows),
     monthsOnly,
     months: trendMonths,
-    others: otherRoles(current, rules),
+    /* Срабатываний без роли в счётчике нет — у оценок без роли VOC 2.1 не считается */
+    others: otherRoles(current, (role, ratings) => (weighted ? role && weightedMeasure({ reference, channel, role })(ratings, range).voc : voc(ratings))),
     weighted,
     plan: planFor(reference?.plan, { channel, ...range, version }) ?? null,
     roles: roles.map((role) => {
-      const { match, rule, special } = rules.get(role);
+      const { match, rule } = roleRule(role);
       const pick = (list) => list.filter(match);
       const scenarios = weightedMeasure({ reference, channel, role });
       const measure = (list, range) => {
@@ -570,14 +523,10 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
       };
       const now = measure(current, range);
       const was = measure(previous, previousRange);
-      const external = roleRule(channel, role).external && !(weighted && rows.some(match));
       const detail = weighted ? scenarios(pick(current), range) : null;
       return {
         role,
-        /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
         rule,
-        special,
-        external,
         ...now,
         missing: detail && missingWeighted(detail),
         covered: detail && coveredShare(detail),
@@ -593,8 +542,8 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
         feedback: negativeFeedback(pick(current)),
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...measure(ratings, { from: weekFrom, to: weekTo }) })),
         monthly: trendMonths.map((key) => ({ month: key, ...measure(byMonth.get(key), monthRange(key)) })),
-        /* Влияние продуктов — мера среднего всех оценок (VOC 1.0) */
-        ...(weighted ? { drivers: [], antidrivers: [] } : productFactors(pick(current), reference)),
+        /* Влияние — в мере самой плитки: у VOC 2.1 вес продукта — срабатывания, у VOC 1.0 — оценки */
+        ...strongestProducts(detail ? weightedProducts(detail, pick(current), { reference, channel }) : ratedProducts(pick(current), reference), now.count),
       };
     }),
   };

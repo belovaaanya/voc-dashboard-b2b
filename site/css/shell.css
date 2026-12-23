@@ -570,7 +570,7 @@ b {
   display: none;
 }
 
-/* Договорённость 19.11: «i» правила подсчёта роли у заголовка — через зазор, не вплотную к последней букве */
+/* «i» с правилом подсчёта у заголовка — через зазор, не вплотную к последней букве */
 .card__help .rule-hint {
   margin-inline-start: var(--space-1);
   vertical-align: middle;
@@ -1346,33 +1346,6 @@ b {
   --role-avatar-size: var(--space-6);
 }
 
-/* Страница роли пуста не из-за оценок (роль считается вне дашборда) — пояснение отдельной строкой под заголовком */
-.shell-head__role-notice {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-}
-
-.shell-head__role-notice .state__title,
-.shell-head__role-notice .state__detail {
-  margin: 0;
-}
-
-.shell-head__role-notice-action {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text-strong);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
 /* J-115: «С кэшбеком» — переключатель в строке фильтров; состояние — положением ручки и подписью, не только цветом (D-26) */
 .filters__switch {
   display: inline-flex;
@@ -1868,11 +1841,6 @@ b {
 .filters__clear:focus-visible {
   background: var(--color-border-strong);
   color: var(--color-text-strong);
-}
-
-/* Договорённость 19.11: «i» правила роли — в чипе «Роли» после крестика, поле до края чипа как у кода слева */
-.filters__item--chip .rule-hint {
-  margin-inline-end: var(--space-2);
 }
 
 .filters__clear-icon {

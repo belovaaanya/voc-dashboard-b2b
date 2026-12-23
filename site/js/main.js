@@ -37,7 +37,7 @@ import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
 import { syncSnow } from './shell/snow.js';
 import { lastRatingDates, localToday } from './core/freshness.js';
 import { tag } from './components/tag.js';
-import { weightedMeasure } from './core/voc-weighted.js';
+import { VOC_21, weightedMeasure } from './core/voc-weighted.js';
 import { bindShortWords } from './core/format.js';
 import { element } from './ui/dom.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
@@ -57,7 +57,7 @@ import { defaultPeriod, metricsBase } from './core/period.js';
 import { createSelector } from './state/selection.js';
 import { holdPageHeight as holdPage, releasePageHeight as releasePage } from './ui/page-height.js';
 import { sameInputs, staleInputs, watchInputs } from './shell/inputs.js';
-import { ROLE_SLOTS, roleRule } from './core/digest.js';
+import { ROLE_SLOTS } from './core/digest.js';
 import { roleSwitch } from './shell/role-switch.js';
 import { DECLINE_RULE, DROP_RULE, PLAN_RULE, SERIES_RULE } from './core/incident-rules.js';
 import { groupStep, isAutoStep } from './state/group-step.js';
@@ -394,7 +394,7 @@ function renderNav(env, context) {
     lastRatings: lastRatingDates(env.rows), today: localToday(),
     page: state.page,
     onNavigate: (page) => openPage(state, setState, page),
-    vocVersion: state.vocVersion ?? null,
+    vocVersion: state.vocVersion,
     onVersionChange: (vocVersion) => setState({ ...state, vocVersion, detailEvent: null }) });
 }
 
@@ -410,25 +410,9 @@ function openPage(state, setState, page) {
   if (otherPage) globalThis.scrollTo?.({ top: 0 });
 }
 
-/* Альфа-Босс АБМ считается в Кубе: страница роли пуста не потому, что не было оценок, — объяснить и предложить другой канал */
-function externalRoleNotice({ state, rows }, channels, onChannelChange) {
-  const role = ROLE_PAGES[state.page];
-  if (!role || !roleRule(state.channel, role).external || (state.weighted && rows.length)) return null;
-  const other = channels.find((channel) => channel !== state.channel && !roleRule(channel, role).external);
-  const ruleText = roleRule(state.channel, role).rule.map((phrase) => phrase.join(' ')).join('. ');
-  const notice = statusPanel('shell-head__role-notice', {
-    title: `Оценок роли «${role}» в ${state.channel} в дашборде нет — блоки ниже пустые`,
-    detail: other ? `${ruleText}. В ${other} роль считается по выгрузке.` : `${ruleText}.`,
-    action: other ? { className: 'shell-head__role-notice-action', text: `Показать ${other}`, onClick: () => onChannelChange(other) } : null,
-  });
-  /* Пояснение статично и перерисовывается с шапкой: живой регион объявлялся бы при каждой смене периода */
-  notice.removeAttribute('role');
-  return notice;
-}
-
-/* Тумблер VOC 2.1 общий, а расчёт определён для роли: страница по всем ролям говорит, что на ней VOC 1.0 */
+/* VOC 2.1 определён только для роли: страница по всем ролям говорит, что на ней VOC 1.0 */
 function plainVocNotice(state) {
-  if (!state.vocVersion || state.weighted || state.page === 'features') return null;
+  if (state.vocVersion !== VOC_21 || state.weighted || state.page === 'features') return null;
   return element('span', 'shell-head__compared', bindShortWords('На этой странице VOC 1.0: VOC 2.1 считается только по ролям — на «Главной» и страницах ролей'));
 }
 
@@ -451,7 +435,7 @@ function renderPageHeader(env, context) {
       marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null,
       compactMarker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__compact-avatar') : null,
       aside: ROLE_PAGES[state.page] ? roleSwitch(state.page, (page) => openPage(state, setState, page)) : null,
-      notice: externalRoleNotice(context, channels, onChannelChange) ?? plainVocNotice(state) },
+      notice: plainVocNotice(state) },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,
