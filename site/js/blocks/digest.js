@@ -593,7 +593,7 @@ export function renderRoles(block, context) {
     unavailable(block);
     return;
   }
-  const drawn = data.roles.some(({ weekly, monthly }) => [...weekly, ...monthly].some(({ voc }) => voc !== null));
+  const drawn = data.roles.some(({ count, missing }) => count && !missing);
   block.setHead({ controls: data.monthsOnly || !drawn ? [] : [segmented({
     label: 'Шаг линии ролей',
     options: ROLE_SCALES,

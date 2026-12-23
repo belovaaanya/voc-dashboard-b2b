@@ -685,6 +685,10 @@ test('нет счётчика срабатываний — подпись «Гл
   const context = (extra) => { const may = abmMay([fact('2026-05-10', 5, { role: 'Бухгалтер' })]); return { ...may, state: { ...may.state, ...extra } }; };
   const shown = (extra) => { renderRoles(block, context(extra)); return [block.element.querySelector('.roles-caption').textContent.replaceAll('\u00a0', ' '), /Недели/.test(block.element.textContent)]; };
   assert.deepEqual(shown({ vocVersion: '2.1', weighted: true }), ['VOC 2.1 · Май 2026', false]);
+  const april = { operations: { АБМ: { Платёж: { product: 'Платежи', scenario: 'Платёж' } } }, firings: [{ channel: 'АБМ', date: '2026-04-10', role: 'Бухгалтер', trigger: 'Платёж', os: null, count: 5 }] };
+  const rated = (date) => fact(date, 5, { role: 'Бухгалтер', operations: ['Платёж'] });
+  renderRoles(block, { ...context({ vocVersion: '2.1', weighted: true }), channelRows: [rated('2026-04-10'), rated('2026-05-10')], reference: april });
+  assert.equal(block.element.querySelector('.roles-caption').textContent.replaceAll('\u00a0', ' '), 'VOC 2.1 · Май 2026', 'счётчик есть только за прошлый месяц');
   const [caption, scale] = shown({ vocVersion: '1.0' });
   assert.match(caption, /^Май 2026 · дельты .* недель/, 'positive control');
   assert.ok(scale);
