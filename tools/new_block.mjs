@@ -147,7 +147,7 @@ execFileSync(process.execPath, [at('tools/module_preload.mjs'), '--write'], { st
 
 const today = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 console.log(`Создано: ${Object.values(files).join(', ')}; изменены site/index.html, site/js/main.js, site/js/core/features.js и docs/ui-shell.md.
-Статус — «в разработке»: блок виден только в режиме разработчика. В прод — после явного подтверждения владельца (docs/ui-shell.md#в-проде-и-в-разработке).
+Статус — «в разработке»: блок виден только в режиме разработчика. В прод — после ответа участника «открываем» (docs/ui-shell.md#в-проде-и-в-разработке).
 Строка журнала правок — сверху таблицы docs/change-log.md, с новым J-id:
 
 | \`J-xx\` | ${today} | <зона из AGENTS.md> | ${title} | Новый блок ${id} ([blocks-${id}](blocks-${id}.md)) | блока не было | ничего |`);
