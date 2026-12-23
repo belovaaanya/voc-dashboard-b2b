@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 
 MAX_ROWS = 3
+MAX_TRIGGERS = 10
+MAX_TRIGGER_LENGTH = 160
 # Меньше колонок не хватает — их можно назвать; больше — файл, скорее всего, не тот.
 MAX_NAMED_COLUMNS = 3
 COLUMN = re.compile(r"'([^']+)'")
@@ -24,6 +26,10 @@ SAME_SHEET = "Два выбранных файла относятся к одн�
 # J-?: «Заменить данные канала» — один новый файл вместо всех частей листа канала
 REPLACE_ONE = "Для замены выберите один файл .csv с данными канала."
 REPLACE_FIRINGS = "Файл «{file}» — счётчик срабатываний, а не оценки. Загрузите его через «Добавить файлы»."
+SWALLOWED_RATINGS = ("В загруженном раньше файле «{file}», строка {row}, не закрыта кавычка: следующие оценки потерялись. "
+                     "Исправьте файл и нажмите «Заменить» у канала.")
+SWALLOWED_SERVICE = ("В загруженном раньше файле «{file}», строка {row}, не закрыта кавычка: следующие строки потерялись. "
+                     "Исправьте файл и загрузите его снова.")
 NO_PINS = "В загруженных файлах с оценками нет пинов клиентов. Загрузите через «Обновить данные» выгрузку, где они есть."
 REPLACE_UNKNOWN = "Данных этого канала в приложении нет. Загрузите файл через «Добавить файлы»."
 PRUNE_STALE = "Данные уже изменились: этих оценок больше нет или файл убран. Откройте окно заново."
@@ -100,6 +106,10 @@ def schema_message(text: str) -> str:
         if len(columns) <= MAX_NAMED_COLUMNS:
             return f"В файле «{file}» не хватает колонок: {_listed(columns)}. Добавьте их и загрузите файл снова."
         return f"Файл «{file}» не похож на лист оценок: в нём нет нужных колонок. Проверьте, что выгрузили нужный лист и правильно назвали файл."
+    if "незакрытая кавычка" in text:
+        row = re.search(r"строка (\d+)", text)
+        return (f"Файл «{file}», строка {row.group(1)}: не закрыта кавычка, следующие строки склеились с этой. "
+                "Удвойте кавычки внутри текста или уберите лишнюю и загрузите файл снова.")
     if "повтор колонки" in text:
         return f"В файле «{file}» колонка «{columns[-1]}» встречается дважды. Оставьте одну и загрузите файл снова."
     if "нужны колонки channelname" in text:
@@ -125,6 +135,20 @@ def schema_message(text: str) -> str:
     if "нельзя сконвертировать" in text:
         return "Часть строк не удалось прочитать. Выгрузите файлы заново."
     return UNKNOWN
+
+
+def unmapped_messages(unmapped: set[tuple[str, str]]) -> list[str]:
+    """По фразе на канал. Название триггера — не данные клиента: его же показывает фильтр «Триггер»."""
+    channels: dict[str, list[str]] = {}
+    for channel, trigger in sorted(unmapped):
+        text = " ".join(trigger.split())
+        channels.setdefault(channel, []).append(text if len(text) <= MAX_TRIGGER_LENGTH else f"{text[:MAX_TRIGGER_LENGTH]}…")
+    messages = []
+    for channel, triggers in channels.items():
+        rest = len(triggers) - MAX_TRIGGERS
+        listed = "; ".join(f"«{trigger}»" for trigger in triggers[:MAX_TRIGGERS])
+        messages.append(f"Нет в справочнике {channel}: {listed}{f' и ещё {rest}' if rest > 0 else ''}.")
+    return messages
 
 
 def _rows(rows: list[str]) -> str:

@@ -1119,5 +1119,180 @@ class StoreTest(unittest.TestCase):
         self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), manifest)
 
 
+class TriggerQuotesTest(unittest.TestCase):
+    """Кавычки в выгрузке и справочнике пишут по-разному: '…' и "…" — один триггер."""
+
+    HEADER = "product;channel;operation\nПродукт;ABM;Операция\n"
+
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.store = SheetStore(Path(workspace.name) / "store")
+
+    def load(self, operation, dictionary, *extra):
+        ratings = fragment_rows(("a", 5, "x", "П"), ("b", 4, "x", "П"), ("c", 3, "x", "П")).decode()
+        lines = ratings.split("\n")
+        lines[2] = lines[2].replace("Операция", operation)
+        files = (("АБМ.csv", "\n".join(lines).encode()), ("Справочник.csv", (self.HEADER + dictionary).encode()), *extra)
+        return self.store.import_sheets([self.store.stage(name, [body]) for name, body in files])
+
+    def payload(self, role):
+        manifest = json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+        name = next(file["name"] for file in manifest["files"] if file["role"] == role)
+        return json.loads((self.store.data_dir / name).read_text(encoding="utf-8"))
+
+    def operations(self, code="b"):
+        return next(row["operations"] for row in self.payload("ratings") if row["voc_ccode"] == code)
+
+    def test_other_quotes_take_dictionary_spelling(self):
+        for written in ("Раздел 'На подпись'", "Раздел «На подпись»", "Раздел “На подпись”", "Раздел „На подпись“"):
+            with self.subTest(written=written):
+                self.setUp()
+                result = self.load(written, 'Подписи;ABM;"Раздел ""На подпись"""\n')
+                self.assertEqual((result["rejected"], result["warnings"]), ([], []))
+                self.assertEqual(self.operations(), ['Раздел "На подпись"'])
+                self.assertEqual(set(self.payload("reference")["operations"]["АБМ"]), {"Операция", 'Раздел "На подпись"'})
+
+    def test_multivalued_operation_collapses_spellings(self):
+        self.load("\"Раздел 'А';Операция;Раздел «А»\"", 'Подписи;ABM;"Раздел ""А"""\n')
+        self.assertEqual(self.operations(), ['Раздел "А"', "Операция"])
+
+    def test_exact_spelling_wins_and_ambiguous_is_not_guessed(self):
+        both = "Первый;ABM;Раздел 'А'\nВторой;ABM;Раздел «А»\n"
+        self.assertEqual(self.load("Раздел 'А'", both)["warnings"], [])
+        self.assertEqual(self.operations(), ["Раздел 'А'"])
+        self.setUp()
+        self.assertIn("import-unmapped", [item["code"] for item in self.load("Раздел „А“", both)["warnings"]])
+        self.assertEqual(self.operations(), ["Раздел „А“"])
+
+    def test_text_without_quotes_is_another_trigger(self):
+        result = self.load("Раздел А", 'Подписи;ABM;"Раздел ""А"""\n')
+        self.assertIn("import-unmapped", [item["code"] for item in result["warnings"]])
+
+    def test_firings_take_dictionary_spelling(self):
+        firing = lambda trigger, count: vs.FiringRow("АБМ", date(2026, 8, 1), "Бухгалтер", trigger, None, count)
+        rows = vs.canonical_firings([firing("Раздел 'А'", 2), firing('Раздел "А"', 3), firing(None, 1)],
+                                    {"АБМ": {'Раздел "А"': ("", "П")}})
+        self.assertEqual([(row.trigger, row.count) for row in rows], [('Раздел "А"', 2), ('Раздел "А"', 3), (None, 1)])
+
+    def test_labels_and_insights_follow_dictionary_spelling(self):
+        dictionaries = {"АБМ": {'Раздел "А"': ("", "П")}}
+        label = lambda row, code: vs.LabelRow(row, "trigger", code, "Подпись")
+        self.assertEqual([row.code for row in vs.canonical_labels([label(2, "Раздел 'А'")], dictionaries)], ['Раздел "А"'])
+        both = [label(2, "Раздел 'А'"), label(3, 'Раздел "А"')]
+        self.assertEqual(vs.canonical_labels(both, dictionaries), both, "повтор подписи не создаётся")
+        insight = lambda item, dimension="trigger": vs.InsightRow(2, date(2026, 8, 1), "АБМ", "voc", dimension, item, 1, "к", "low")
+        self.assertEqual([row.item for row in vs.canonical_insights([insight("Раздел 'А'"), insight("Раздел 'А'", "product")], dictionaries)],
+                         ['Раздел "А"', "Раздел 'А'"])
+        both = [insight("Раздел 'А'"), insight('Раздел "А"')]
+        self.assertEqual(vs.canonical_insights(both, dictionaries), both, "повтор ответа не создаётся")
+
+    def test_unmapped_triggers_are_listed_by_channel(self):
+        result = self.load("\"Новый 'раз';Новый два\"", "")
+        self.assertEqual([item["code"] for item in result["warnings"]], ["import-unmapped", "import-unmapped-list"])
+        self.assertEqual(result["warnings"][1]["hint"], "Нет в справочнике АБМ: «Новый 'раз'»; «Новый два».")
+
+    def test_long_unmapped_list_is_cut(self):
+        result = self.load('"' + ";".join(f"Новый {index:02}" for index in range(12)) + '"', "")
+        hint = result["warnings"][1]["hint"]
+        self.assertIn("«Новый 09» и ещё 2.", hint)
+        self.assertNotIn("Новый 10", hint)
+
+    def test_unclosed_quote_rejects_sheet_instead_of_losing_rows(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load('"Новый', "")
+        self.assertIn("Файл «АБМ», строка 3: не закрыта кавычка", failure.exception.errors[0]["hint"])
+
+    def test_unclosed_quote_keeps_other_sheets(self):
+        broken = fragment_rows(("n", 5, "x", "П"), ("m", 4, "x", "П")).replace("Операция".encode(), '"Операция'.encode(), 1)
+        result = self.load("Операция", "", ("НИБ.csv", broken))
+        self.assertEqual(result["rejected_files"], ["НИБ.csv"])
+        self.assertIn("не закрыта кавычка", result["rejected"][0]["hint"])
+        self.assertEqual(len(self.payload("ratings")), 3)
+
+
+class SwallowedRowsTest(unittest.TestCase):
+    """Незакрытая кавычка склеивает строки; обычная многострочная ячейка — нет."""
+
+    def rows(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "АБМ.csv"
+            path.write_text(text, encoding="utf-8", newline="")
+            return list(csv_workbook.CsvSheet("АБМ", path).iter_rows())
+
+    WIDE = "a;b;c;d;e;f;g;h\n"
+
+    def test_swallowed_rows_are_found(self):
+        for title, text in {
+            "до конца файла": 'a;b;c;d\n1;"x;2;3\n4;y;5;6\n',
+            "последняя строка без перевода": 'a;b;c;d\n1;"x;2;3',
+            "последняя колонка": 'a;b;c;d\n1;2;3;"x\n4;5;6;y\n',
+            "закрыта в той же колонке ниже": 'a;b;c;d\n1;"x;2;3\n4;"y";5;6\n7;z;8;9\n',
+            "закрыта в колонке правее": 'a;b;c;d\n1;"x;2;3\n4;y;5;"z"\n7;z;8;9\n',
+            "закрыта в колонке левее": 'a;b;c;d\n1;2;"x;3\n4;"y";5;6\n7;z;8;9\n',
+            "закрыта чужой ячейкой с разделителем": 'a;b;c;d\n1;"x;2;3\n4;"y; z";5;6\n7;z;8;9\n',
+            "закрыта чужой многострочной ячейкой": 'a;b;c;d\n1;"x;2;3\n4;"y\nz";5;6\n7;z;8;9\n',
+            "закрыта кавычкой в конце чужого текста": self.WIDE + '1;"x;2;3;4;5;6;7\n8;экран 5";2;3;4;5;6;7\n',
+            "чужая ячейка начинается с переноса": self.WIDE + '1;"x;3;4;5;6;7;8\n2;"\ny";3;4;5;6;7;8\n',
+            "чужая ячейка начинается с разделителя": self.WIDE + '1;"x;3;4;5;6;7;8\n2;"; y";3;4;5;6;7;8\n',
+            "последняя колонка, ниже чужая многострочная": 'a;b;c;d\n1;2;3;"x\n4;"y\nz";5;6\n7;z;8;9\n',
+            "CRLF": 'a;b;c;d\r\n1;"x;2;3\r\n4;y;5;6\r\n',
+            "CR": 'a;b;c;d\r1;"x;2;3\r4;"y";5;6\r7;z;8;9\r',
+        }.items():
+            with self.subTest(title), self.assertRaises(vs.SchemaError) as failure:
+                self.rows(text)
+            self.assertIn("незакрытая кавычка, строка 2", str(failure.exception))
+
+    def test_valid_rows_pass(self):
+        for title, text in {
+            "многострочная": 'a;b;c;d\n1;"x\ny";2;3\n',
+            "многострочная с разделителем": 'a;b;c;d\n1;"x; y\nz; w";2;3\n',
+            "многострочная в последней колонке": 'a;b;c;d\n1;2;3;"x\ny; z"\n',
+            "описание аварии с запятыми": 'a,b,c,d,e\n1,2,3,4,"x\ny, z, w, v, u"\n',
+            "три колонки с запятыми": 'a,b,c\n1,"yes, but\nno, not",3\n',
+            "широкая с разделителями": self.WIDE + '1;2;"x; y\nz; w; v";4;5;6;7;8\n',
+            "кавычка в середине": 'a;b;c;d\n1;x "y;2;3\n4;y;5;6\n',
+            "текст после кавычки": 'a;b;c;d\n1;"x" y;2;3\n4;y;5;6\n',
+            "неудвоенные кавычки в многострочной": 'a;b;c;d\n1;"x\ny "z" w";2;3\n4;y;5;6\n',
+            "удвоенные кавычки": 'a;b;c;d\n1;"x ""y""";2;3\n',
+            "короткая последняя строка": 'a;b;c;d\n1;"x; y; z"\n',
+        }.items():
+            with self.subTest(title):
+                self.assertGreaterEqual(len(self.rows(text)), 2)
+
+    def test_part_is_named_by_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SheetStore(Path(folder) / "store")
+            body = fragment_rows(("a", 5, "x", "П")).replace("Операция".encode(), '"Операция'.encode())
+            with self.assertRaises(ImportFailed) as failure:
+                store.import_sheets([store.stage("АБМ__2026-10.csv", [body]), store.stage("Справочник АБМ.csv", [DICTIONARY])])
+        self.assertIn("Файл «АБМ__2026-10», строка 2", failure.exception.errors[0]["hint"])
+
+    def test_broken_header_is_refused_not_crashed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SheetStore(Path(folder) / "store")
+            store.import_sheets([store.stage("Справочник АБМ.csv", [DICTIONARY]), store.stage("АБМ.csv", [fragment_rows(("a", 5, "x", "П"))])])
+            staged = [store.stage("Справочник.csv", ['product;channel;"operation\nП;ABM;Операция'.encode()])]
+            with self.assertRaises(ImportFailed) as failure:
+                store.import_sheets(staged)
+        self.assertIn("Файл «Справочник», строка 1: не закрыта кавычка", failure.exception.errors[0]["hint"])
+
+    def test_sheet_accepted_before_the_check_warns_and_can_be_replaced(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SheetStore(Path(folder) / "store")
+            load = lambda *files: store.import_sheets([store.stage(name, [body]) for name, body in files])
+            good = fragment_rows(("a", 5, "x", "П"), ("b", 4, "x", "П"), ("c", 3, "x", "П"))
+            broken = good.replace("b;2026-08-01;;АБМ;СБ;".encode(), 'b;2026-08-01;;АБМ;СБ;"'.encode())
+            with patch.object(csv_workbook, "swallows_rows", return_value=False):
+                load(("Справочник АБМ.csv", DICTIONARY), ("АБМ.csv", broken))
+            result = load(("Справочник АБМ.csv", DICTIONARY))
+            self.assertEqual(result["rejected"], [])
+            self.assertIn("«АБМ», строка 3", next(item["hint"] for item in result["warnings"] if item["code"] == "import-swallowed-rows"))
+            added = load(("АБМ.csv", good))
+            self.assertNotIn("import-swallowed-rows", [item["code"] for item in added["warnings"]], "битая часть вытеснена")
+            replaced = store.replace_sheet("АБМ", [store.stage("АБМ.csv", [good])])
+            self.assertNotIn("import-swallowed-rows", [item["code"] for item in replaced["warnings"]])
+
+
 if __name__ == "__main__":
     unittest.main()
