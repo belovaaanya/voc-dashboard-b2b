@@ -678,3 +678,14 @@ test('digest categories SHOULD be ordered by complaints: a 5 with a category doe
   const [{ categories }] = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' }).groups;
   assert.deepEqual(categories.map(({ name }) => name), ['Жалобы', 'С пятёрками']);
 });
+
+test('нет счётчика срабатываний — подпись «Главной» без окна линии и дельт, переключателя шага нет', async () => {
+  const { createBlock, renderRoles } = await rolesPage();
+  const block = createBlock({ title: 'Роли' });
+  const context = (extra) => { const may = abmMay([fact('2026-05-10', 5, { role: 'Бухгалтер' })]); return { ...may, state: { ...may.state, ...extra } }; };
+  const shown = (extra) => { renderRoles(block, context(extra)); return [block.element.querySelector('.roles-caption').textContent.replaceAll('\u00a0', ' '), /Недели/.test(block.element.textContent)]; };
+  assert.deepEqual(shown({ vocVersion: '2.1', weighted: true }), ['VOC 2.1 · Май 2026', false]);
+  const [caption, scale] = shown({ vocVersion: '1.0' });
+  assert.match(caption, /^Май 2026 · дельты .* недель/, 'positive control');
+  assert.ok(scale);
+});

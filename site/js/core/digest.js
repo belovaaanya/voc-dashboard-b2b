@@ -272,7 +272,7 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
 /** Продукты месяца канала: VOC с поправкой и три сильнейших драйвера и антидрайвера по влиянию на него, как на плитках ролей. */
 export function buildProducts({ rows, month, reference }) {
   const current = dashboardRows(inMonth(rows, month), { includeCashback: false }, reference);
-  return { voc: voc(current), ...strongestProducts(ratedProducts(current, reference), current.length, (influence) => roundImpact(influence) !== 0) };
+  return { voc: voc(current), ...strongestProducts(ratedProducts(current, reference), (influence) => roundImpact(influence) !== 0) };
 }
 
 /**
@@ -413,12 +413,12 @@ const beyondNeutral = (influence) => Math.abs(influence) >= INFLUENCE_NEUTRAL;
 function ratedProducts(rows, reference) {
   const total = voc(rows);
   return breakdown(rows, (row) => PRODUCT.values(row, reference))
-    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, total) }));
+    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, others: rows.length - group.mentions, ...influenceOf(group, rows.length, total) }));
 }
 
-function strongestProducts(measured, size, noticeable = beyondNeutral) {
-  const products = measured.filter(({ key, mentions, influence }) => !PRODUCT_PLACEHOLDERS.has(key) && !ignoredCauseKey('product', key)
-    && mentions >= MIN_CANDIDATE_RATINGS && size - mentions >= MIN_CANDIDATE_RATINGS && influence !== null && noticeable(influence));
+function strongestProducts(measured, noticeable = beyondNeutral) {
+  const products = measured.filter(({ key, mentions, others, influence }) => !PRODUCT_PLACEHOLDERS.has(key) && !ignoredCauseKey('product', key)
+    && mentions >= MIN_CANDIDATE_RATINGS && others >= MIN_CANDIDATE_RATINGS && influence !== null && noticeable(influence));
   const strongest = (sign) => products.filter(({ influence }) => influence * sign > 0)
     .sort((left, right) => (right.influence - left.influence) * sign)
     .slice(0, PRODUCT_FACTORS);
@@ -543,7 +543,7 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...measure(ratings, { from: weekFrom, to: weekTo }) })),
         monthly: trendMonths.map((key) => ({ month: key, ...measure(byMonth.get(key), monthRange(key)) })),
         /* Влияние — в мере самой плитки: у VOC 2.1 вес продукта — срабатывания, у VOC 1.0 — оценки */
-        ...strongestProducts(detail ? weightedProducts(detail, pick(current), { reference, channel }) : ratedProducts(pick(current), reference), now.count),
+        ...strongestProducts(detail ? weightedProducts(detail, pick(current), { reference, channel }) : ratedProducts(pick(current), reference)),
       };
     }),
   };

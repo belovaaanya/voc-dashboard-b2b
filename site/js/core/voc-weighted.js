@@ -60,27 +60,30 @@ function firstFrom(firings, date) {
 
 /**
  * Влияние продуктов на VOC 2.1: на сколько он отличается от VOC 2.1 без сценариев продукта, `W_п × (VOC_п − VOC) / (W − W_п)`.
- * `mentions` — оценки продукта без повторов: оценка двух его сценариев считается один раз.
+ * `mentions` и `others` — оценки без повторов в вошедших сценариях продукта и остальных: оценки вне расчёта влияния не подтверждают.
  */
 export function weightedProducts({ voc: total, weight: all, scenarios }, ratings, { reference, channel }) {
   const mapping = reference?.operations?.[channel] ?? {};
-  const productOfScenario = new Map(scenarios.filter(({ product }) => product).map(({ scenario, product }) => [scenario, product]));
+  const productOfScenario = new Map(scenarios.map(({ scenario, product }) => [scenario, product]));
   const products = new Map();
   for (const { product, weight, voc } of scenarios) {
     if (!product) continue;
-    const entry = products.get(product) ?? { key: product, weight: 0, vocSum: 0, mentions: 0 };
+    const entry = products.get(product) ?? { key: product, weight: 0, vocSum: 0, mentions: 0, others: 0 };
     entry.weight += weight;
     entry.vocSum += weight * voc;
     products.set(product, entry);
   }
   for (const row of ratings) {
-    const rated = new Set([...scenariosOf(row, mapping)].map((name) => productOfScenario.get(name)).filter(Boolean));
-    for (const product of rated) products.get(product).mentions += 1;
+    const rated = new Set([...scenariosOf(row, mapping)].filter((name) => productOfScenario.has(name)).map((name) => productOfScenario.get(name)));
+    for (const entry of products.values()) {
+      if (rated.has(entry.key)) entry.mentions += 1;
+      if (rated.size > Number(rated.has(entry.key))) entry.others += 1;
+    }
   }
-  return [...products.values()].map(({ key, weight, vocSum, mentions }) => {
+  return [...products.values()].map(({ key, weight, vocSum, mentions, others }) => {
     const rest = all - weight;
     const vocWithout = rest > 0 ? (total * all - vocSum) / rest : null;
-    return { key, mentions, voc: vocSum / weight, vocWithout, influence: vocWithout === null ? null : total - vocWithout };
+    return { key, mentions, others, voc: vocSum / weight, vocWithout, influence: vocWithout === null ? null : total - vocWithout };
   });
 }
 
@@ -98,7 +101,7 @@ export function weightedMeasure({ reference, channel, role }) {
 /**
  * `slice` — фильтр оценок дополнительного разреза (регион, сегмент, ОС); веса он не сужает. `weightsOs` — веса только
  * из строк срабатываний с этой ОС (`ios` / `and`); по умолчанию веса общие для роли и канала.
- * Роль оценок и срабатываний — только по разметке роли, без правила сегментов дайджеста (`D-65`).
+ * Роль оценок и срабатываний — только по разметке роли (`D-65`).
  */
 export function weightedVoc({ ratings, reference, firings, period, channel, role, slice = null, weightsOs = null }) {
   const mapping = reference?.operations?.[channel] ?? {};

@@ -483,7 +483,7 @@ export function renderDigestProducts(block, context) {
 const rolesCache = recentCache();
 /*
   J-174: из фильтров шапки страница ролей учитывает только сегмент (ММБ / СБ / КИБ) и ОС (iOS / Android у АБМ):
-  плитки, линии, проблемы, строка других ролей и прогноз — по выбранным; план — канала, как у карточек сегментов главной
+  плитки, линии, проблемы, список других ролей и прогноз — по выбранным; план — канала, как у карточек сегментов главной
 */
 const ROLE_FILTERS = ['segment', 'os'];
 const filteredRowsCache = new WeakMap();
@@ -593,7 +593,8 @@ export function renderRoles(block, context) {
     unavailable(block);
     return;
   }
-  block.setHead({ controls: data.monthsOnly ? [] : [segmented({
+  const drawn = data.roles.some(({ weekly, monthly }) => [...weekly, ...monthly].some(({ voc }) => voc !== null));
+  block.setHead({ controls: data.monthsOnly || !drawn ? [] : [segmented({
     label: 'Шаг линии ролей',
     options: ROLE_SCALES,
     selected: roleScale,
@@ -607,7 +608,7 @@ export function renderRoles(block, context) {
   const span = byMonths(data)
     ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
     : `${weekWindowCaption(data.weekWindow)} ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
-  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`${data.weighted ? 'VOC 2.1 · ' : ''}${roleTitle(data)}${roleBase(data)} · ${span}${planText(data.plan)}`)));
+  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`${data.weighted ? 'VOC 2.1 · ' : ''}${roleTitle(data)}${drawn ? `${roleBase(data)} · ${span}` : ''}${planText(data.plan)}`)));
 }
 
 /*

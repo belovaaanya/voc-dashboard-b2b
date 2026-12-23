@@ -130,7 +130,7 @@ test('переключатель VOC 2.1 — в боковом меню режи
   assert.equal(toggleOf({}), undefined);
 });
 
-const resolvedOn = (query) => resolveState(readState(query), { rows: [...rows, rated('2026-05-12', 5, CASHBACK)], reference, channels: ['НИБ'],
+const resolvedOn = (query) => resolveState(readState(query), { rows: [...rows, rated('2026-05-12', 5, CASHBACK), rated('2026-05-12', 4, PAYMENT, 'Фин.эксперт')], reference, channels: ['НИБ'],
   fallbackPeriod: null, manifestPeriod: { from: '2026-04-01', to: '2026-05-31', current: '2026-05' } });
 
 test('без выбора «Главная» и страницы ролей считают VOC 2.1, страницы по всем ролям — VOC 1.0', () => {
@@ -142,7 +142,7 @@ test('без выбора «Главная» и страницы ролей сч
 
 test('страница роли: роль по разметке в обоих расчётах; VOC 2.1 — с кэшбеком, выбор «С кэшбеком» сохранён', () => {
   const count = (query) => resolvedOn(`?from=2026-05-01&to=2026-05-31&${query}`).eligible.filter(({ appeal_date: date }) => date >= may.from).length;
-  assert.deepEqual([count('page=role-finexpert'), count('page=role-finexpert&voc=1.0')], [0, 0], 'оценка СБ без роли не входит');
+  assert.deepEqual([count('page=role-finexpert'), count('page=role-finexpert&voc=1.0')], [1, 1], 'своя роль входит, оценка СБ без роли — нет');
   assert.equal(count('page=role-accountant&cashback=0') - count('page=role-accountant&cashback=0&voc=1.0'), 1);
   assert.equal(resolvedOn('?page=role-accountant&cashback=0&from=2026-05-01&to=2026-05-31').state.includeCashback, false);
 });
@@ -216,4 +216,11 @@ test('драйверы плитки VOC 2.1 — по срабатываниям:
   assert.deepEqual(role.drivers.map(({ key, mentions, influence }) => [key, mentions, influence]), [['Платежи', 40, 1.5]]);
   assert.deepEqual(role.antidrivers.map(({ key, vocWithout, influence }) => [key, vocWithout, influence]), [['Выписка', 5, -0.5]]);
   assert.deepEqual(roleNamed(roles({ rows: many(60, 5, PAYMENT), reference: { ...reference, firings: [] } }), 'Бухгалтер').drivers, [], 'без счётчика влияния нет');
+});
+
+test('влияние VOC 2.1 не строится на горстке оценок: оценки вне сценариев со срабатываниями порог не проходят', () => {
+  const many = (count, mark, trigger) => Array.from({ length: count }, () => rated('2026-05-12', mark, trigger));
+  const factors = (others) => roleNamed(roles({ rows: [...many(200, 5, PAYMENT), ...many(39, 5, 'Триггер вне справочника'), ...many(others, 1, STATEMENT)] }), 'Бухгалтер').drivers;
+  assert.deepEqual(factors(1), []);
+  assert.deepEqual(factors(30).map(({ key, others }) => [key, others]), [['Платежи', 30]], 'positive control');
 });
