@@ -64,6 +64,8 @@ def copy_of(extract: vs.Extract) -> vs.Extract:
         rollouts=list(extract.rollouts),
         incidents=list(extract.incidents),
         features=list(extract.features),
+        scenarios={channel: dict(mapping) for channel, mapping in extract.scenarios.items()},
+        firings=list(extract.firings),
     )
 
 
@@ -451,7 +453,7 @@ def break_detail_role(extract):
 
 
 def break_detail_role_everywhere(extract):
-    extract.ratings = [replace(rating, role=rating.role or "Руководитель") for rating in extract.ratings]
+    extract.ratings = [replace(rating, role=rating.role or "ЛПР") for rating in extract.ratings]
 
 
 def break_detail_ios(extract):
@@ -459,6 +461,28 @@ def break_detail_ios(extract):
         replace(rating, device_os="and") if rating.device_os == "ios" else rating
         for rating in extract.ratings
     ]
+
+
+def break_role_ratings(extract):
+    """Роль осталась в счётчике, но оценок у неё нет в одном канале."""
+    extract.ratings = [replace(rating, role=None) if (rating.channel, rating.role) == ("НИБ", "Альфа-Босс") else rating for rating in extract.ratings]
+
+
+def break_role_firings(extract):
+    extract.firings = [row for row in extract.firings if (row.channel, row.role, row.date) != ("НИБ", "ЛПР", date(2026, 4, 12))]
+
+
+def break_role_scenario(extract):
+    extract.scenarios = {**extract.scenarios, "АБМ": {**extract.scenarios["АБМ"], "Отправка платежа": None}}
+
+
+def break_role_scenario_products(extract):
+    extract.scenarios = {**extract.scenarios, "АБМ": {**extract.scenarios["АБМ"], "Отправка платежа": "Вход по коду"}}
+
+
+def break_role_plan(extract):
+    """План VOC 1.0 вместо плана VOC 2.1 не подставляется."""
+    extract.plan = [replace(row, version=None) if row.channel == "НИБ" else row for row in extract.plan]
 
 
 CASES = [
@@ -527,6 +551,11 @@ CASES = [
     ("event-sample", break_event_sample_rollout),
     ("event-sample", break_event_sample_incident),
     ("event-sample", break_event_sample_all_channels),
+    ("role-weighted", break_role_ratings),
+    ("role-weighted", break_role_firings),
+    ("role-weighted", break_role_scenario),
+    ("role-weighted", break_role_scenario_products),
+    ("role-weighted", break_role_plan),
 ]
 
 
@@ -858,7 +887,7 @@ def section_converter(sample: Path, workspace: Path, run: Run) -> None:
         "verbatim несёт экспертизу и признаки детализации (D-05, D-17)",
     )
     run.expect(
-        isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference", "pins"},
+        isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference", "pins", "firings"},
         "files — массив, файл ищется по role (D-38)",
     )
     pins = json.loads((out / by_role["pins"]["name"]).read_text())["items"]

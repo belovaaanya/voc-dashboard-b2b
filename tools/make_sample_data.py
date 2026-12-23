@@ -26,11 +26,14 @@ from pathlib import Path
 from voc_schema import (
     MARKS,
     DICTIONARY_COLUMNS,
+    DICTIONARY_SCENARIO_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
     EMOTION_FIELDS,
     FEATURE_COLUMNS,
     FEATURE_OPTIONAL_COLUMNS,
     FEATURES_SHEET,
+    FIRING_REQUIRED,
+    FIRINGS_SHEET,
     PIN_FIELDS,
     INCIDENT_COLUMNS,
     INCIDENTS_SHEET,
@@ -41,6 +44,7 @@ from voc_schema import (
     PAGE_COLUMN,
     PLAN_COLUMNS,
     PLAN_SHEET,
+    PLAN_VERSION_COLUMN,
     RATING_COLUMNS,
     ROLE_COLUMN,
     ROLLOUT_COLUMNS,
@@ -87,30 +91,30 @@ CHANNEL_CODES = {"АБМ": "ABM", "НИБ": "NIB"}
 # join только по триггеру, без канала (§3.2).
 DICTIONARIES = {
     "АБМ": [
-        ("Отправка платежа", "Платежи и переводы", "Платежи"),
-        ("Подтверждение платежа", "Платежи и переводы", "Платежи"),
-        ("Экспорт выписки из раздела", "Отчётность", "Выписки"),
-        ("Просмотр выписки", "Отчётность", "Выписки"),
-        ("Вход в приложение", "Доступ", "Аутентификация"),
-        ("Смена лимитов карты", "Обслуживание карт", "Карты"),
-        ("Открытие счёта", "Онбординг", "Расчётный счёт"),
-        ("Заявка на кредит", "Кредитование", "Кредиты"),
-        ("Обращение в поддержку", "Поддержка", "Поддержка"),
-        ("Программа лояльности", "Лояльность", "Лояльность"),
-        ("Валютный контроль", "ВЭД", "Валютный контроль"),
-        ("Зарплатный проект", "Зарплатный проект", "Зарплата"),
+        ("Отправка платежа", "Платежи и переводы", "Платежи", "Платёж контрагенту"),
+        ("Подтверждение платежа", "Платежи и переводы", "Платежи", "Платёж контрагенту"),
+        ("Экспорт выписки из раздела", "Отчётность", "Выписки", "Выгрузка выписки"),
+        ("Просмотр выписки", "Отчётность", "Выписки", "Просмотр выписки"),
+        ("Вход в приложение", "Доступ", "Аутентификация", "Вход по коду"),
+        ("Смена лимитов карты", "Обслуживание карт", "Карты", "Настройка карты"),
+        ("Открытие счёта", "Онбординг", "Расчётный счёт", "Открытие счёта"),
+        ("Заявка на кредит", "Кредитование", "Кредиты", "Заявка на кредит"),
+        ("Обращение в поддержку", "Поддержка", "Поддержка", "Чат с поддержкой"),
+        ("Программа лояльности", "Лояльность", "Лояльность", "Начисление баллов"),
+        ("Валютный контроль", "ВЭД", "Валютный контроль", "Валютные документы"),
+        ("Зарплатный проект", "Зарплатный проект", "Зарплата", "Выплата зарплаты"),
     ],
     "НИБ": [
-        ("Отправка платежа", "Платежи (web)", "Платёжное поручение"),
-        ("Импорт реестра платежей", "Платежи (web)", "Платёжное поручение"),
-        ("Экспорт выписки из раздела", "Документооборот", "Выписки"),
-        ("Подписание документа", "Документооборот", "ЭЦП"),
-        ("Вход в приложение", "Доступ", "Вход по сертификату"),
-        ("Открытие счёта", "Онбординг", "Расчётный счёт"),
-        ("Заявка на кредит", "Кредитование", "Кредиты"),
-        ("Обращение в поддержку", "Поддержка", "Поддержка"),
-        ("Программа лояльности", "Лояльность", "Лояльность"),
-        ("Валютный контроль", "ВЭД", "Валютный контроль"),
+        ("Отправка платежа", "Платежи (web)", "Платёжное поручение", "Платёж контрагенту"),
+        ("Импорт реестра платежей", "Платежи (web)", "Платёжное поручение", "Загрузка реестра"),
+        ("Экспорт выписки из раздела", "Документооборот", "Выписки", "Выгрузка выписки"),
+        ("Подписание документа", "Документооборот", "ЭЦП", "Подписание документа"),
+        ("Вход в приложение", "Доступ", "Вход по сертификату", "Вход по сертификату"),
+        ("Открытие счёта", "Онбординг", "Расчётный счёт", "Открытие счёта"),
+        ("Заявка на кредит", "Кредитование", "Кредиты", "Заявка на кредит"),
+        ("Обращение в поддержку", "Поддержка", "Поддержка", "Чат с поддержкой"),
+        ("Программа лояльности", "Лояльность", "Лояльность", "Начисление баллов"),
+        ("Валютный контроль", "ВЭД", "Валютный контроль", "Валютные документы"),
     ],
 }
 
@@ -199,8 +203,15 @@ NEGATIVE_CATEGORIES = [
     ("Условия", "Не устраивают тарифы"),
 ]
 
-# Роль клиента в компании; часть оценок без роли — пустая ячейка выгрузки.
-ROLES = ["Руководитель", "Бухгалтер", "Сотрудник"]
+# Роль клиента в компании: доля среди низких (1–3) и остальных оценок, %; часть оценок без роли — пустая ячейка выгрузки.
+# Доли разные, чтобы плитки ролей «Главной» не показывали один и тот же VOC. ЛПР плитки не имеет — он в «Других ролях».
+ROLE_SHARES = {
+    "Предприниматель": (24, 36),
+    "Бухгалтер": (36, 26),
+    "Альфа-Босс": (10, 16),
+    "Фин.эксперт": (20, 13),
+    "ЛПР": (10, 9),
+}
 
 # Платформа и версия приложения есть только у мобильного канала.
 MOBILE_CHANNEL = "АБМ"
@@ -277,6 +288,41 @@ PLAN = [
     ("НИБ", None, PREVIOUS_PERIOD, 4.70, 4.80),
 ]
 
+# План VOC 2.1 — свой, на канал, общий для ролей: задан так, чтобы среди плиток были роли выше, ниже и в плане.
+PLAN_21 = [
+    ("АБМ", None, CURRENT_PERIOD, 4.89, 4.94),
+    ("АБМ", None, PREVIOUS_PERIOD, 4.80, 4.88),
+    ("НИБ", None, CURRENT_PERIOD, 4.66, 4.76),
+    ("НИБ", None, PREVIOUS_PERIOD, 4.68, 4.78),
+]
+
+# Срабатывания триггеров опроса — веса VOC 2.1: число в будний день у роли с долей 1.
+FIRINGS_PER_DAY = {
+    "Отправка платежа": 900,
+    "Подтверждение платежа": 420,
+    "Импорт реестра платежей": 160,
+    "Подписание документа": 380,
+    "Экспорт выписки из раздела": 310,
+    "Просмотр выписки": 540,
+    "Вход в приложение": 1200,
+    "Смена лимитов карты": 90,
+    "Открытие счёта": 40,
+    "Заявка на кредит": 60,
+    "Обращение в поддержку": 130,
+    "Программа лояльности": 110,
+    "Валютный контроль": 70,
+    "Зарплатный проект": 150,
+}
+CHANNEL_FIRINGS = {"АБМ": 1.0, "НИБ": 0.45}
+# Доля роли в срабатываниях и триггеры, которые она запускает чаще: у ролей разные веса сценариев.
+ROLE_FIRINGS = {
+    "Предприниматель": (1.0, {"Отправка платежа": 1.5, "Программа лояльности": 1.6}),
+    "Бухгалтер": (0.8, {"Экспорт выписки из раздела": 3.0, "Импорт реестра платежей": 2.5, "Зарплатный проект": 2.0}),
+    "Альфа-Босс": (0.4, {"Просмотр выписки": 1.8, "Вход в приложение": 1.4}),
+    "Фин.эксперт": (0.35, {"Валютный контроль": 5.0, "Подписание документа": 2.0}),
+    "ЛПР": (0.2, {"Подтверждение платежа": 2.0}),
+}
+
 # Экран перед оценкой, выдуманный: имя экрана АБМ и страница НИБ. У триггера первый экран — обычный, второй — «больной»:
 # низкие оценки чаще приходят с него; третий общий с соседним триггером. Подписи есть только у экранов АБМ.
 SCREENS = {
@@ -325,6 +371,18 @@ def _sample_screen(trigger, mark, index):
     if mark <= 3:
         return sore if share < 65 else usual if share < 85 else shared
     return usual if share < 62 else shared if share < 85 else sore
+
+
+def _sample_role(mark, index):
+    """Роль — из index, не из rng, иначе сдвинулся бы весь сэмпл; у каждой 23-й оценки пусто."""
+    if index % 23 == 0:
+        return None
+    left = index // 7 * 61 % 100
+    for role, shares in ROLE_SHARES.items():
+        left -= shares[0 if mark <= 3 else 1]
+        if left < 0:
+            return role
+    raise ValueError("доли ролей не дают 100 %")
 
 
 def _screen_cells(channel, key):
@@ -579,7 +637,7 @@ def build_ratings(rng) -> dict[str, list[list[object]]]:
     counters = {channel: 0 for channel in DICTIONARIES}
 
     for channel, period, segment, count, target_voc in BLOCKS:
-        triggers = [trigger for trigger, _, _ in DICTIONARIES[channel]]
+        triggers = [trigger for trigger, *_ in DICTIONARIES[channel]]
         offsets = {t: trend(channel, period, t)[0] for t in triggers}
         weights = [trend(channel, period, t)[1] for t in triggers]
         collapsing = COLLAPSING_PAIRS[channel]
@@ -654,7 +712,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
     if channel == MOBILE_CHANNEL and index % 19 != 0:
         device_os = "and" if index % 5 < 3 else "ios"
         app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
-    role = None if index % 23 == 0 else ROLES[(index // 7) % len(ROLES)]
+    role = _sample_role(mark, index)
     comment, emotion = _sample_emotion(day, mark, comment, index)
     # Пины клиента (`J-349`) — явно фиктивные, с ведущими нулями; у части оценок пусто
     pins = [None, None] if index % 29 == 0 else [f"ТЕСТ-U-{index:07d}", f"ТЕСТ-X-{index:07d}"]
@@ -746,6 +804,20 @@ def _sample_emotion(day, mark, comment, index):
                      int(intensity >= 2 and index % 10 == 0), int(index % 15 == 0), quote]
 
 
+def build_firings() -> list[list[object]]:
+    """Счётчик срабатываний за каждый день обоих периодов. Свой rng: общий сдвинул бы оценки всего сэмпла."""
+    rng = random.Random(SEED + 1)
+    rows = []
+    for day, weekday_share in day_weights(PREVIOUS_PERIOD) + day_weights(CURRENT_PERIOD):
+        for channel, entries in DICTIONARIES.items():
+            for role, (role_share, frequent) in ROLE_FIRINGS.items():
+                for trigger, *_ in entries:
+                    expected = (FIRINGS_PER_DAY[trigger] * CHANNEL_FIRINGS[channel] * role_share
+                                * frequent.get(trigger, 1.0) * weekday_share)
+                    rows.append([channel, day, role, trigger, round(expected * rng.uniform(0.85, 1.15))])
+    return rows
+
+
 def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -766,13 +838,14 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
     for channel, rows in ratings.items():
         add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS, *PIN_FIELDS, SCREEN_COLUMN, PAGE_COLUMN], rows)
     for channel, entries in DICTIONARIES.items():
-        add_sheet(DICTIONARY_SHEET_PREFIX + channel, DICTIONARY_COLUMNS, entries)
+        add_sheet(DICTIONARY_SHEET_PREFIX + channel, [*DICTIONARY_COLUMNS, DICTIONARY_SCENARIO_COLUMNS[0]], entries)
     add_sheet(
         PLAN_SHEET,
-        PLAN_COLUMNS,
+        [*PLAN_COLUMNS, PLAN_VERSION_COLUMN],
         [
-            [channel, segment, period[0], period[1], minimum, maximum]
-            for channel, segment, period, minimum, maximum in PLAN
+            [channel, segment, period[0], period[1], minimum, maximum, version]
+            for version, rows in ((None, PLAN), ("2.1", PLAN_21))
+            for channel, segment, period, minimum, maximum in rows
         ],
     )
     add_sheet(LABELS_SHEET, LABELS_COLUMNS, LABELS)
@@ -780,6 +853,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
     add_sheet(ROLLOUTS_SHEET, ROLLOUT_COLUMNS, ROLLOUTS)
     add_sheet(INCIDENTS_SHEET, INCIDENT_COLUMNS, INCIDENTS)
     add_sheet(FEATURES_SHEET, FEATURE_COLUMNS + FEATURE_OPTIONAL_COLUMNS, _feature_rows())
+    add_sheet(FIRINGS_SHEET, list(FIRING_REQUIRED.values()), build_firings())
 
     for sheet in workbook.worksheets:
         for column, width in zip("ABCDEFGHIJKL", (22, 13, 13, 14, 20, 46, 12, 60, 60, 16, 16, 46)):

@@ -481,10 +481,11 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     files[0]["rows"] = len(ratings)
     files[1]["rows"] = len(verbatim["items"])
     files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
-    if (pins := build_pins(extract))["items"]:
-        files.append(write_pins(out, pins))
     if (firings := build_firings(extract))["items"]:
         files.append({**write_hashed(out, FIRINGS_ROLE, firings), "rows": len(firings["items"])})
+    # Пины — последними, как их дописывает add_pins
+    if (pins := build_pins(extract))["items"]:
+        files.append(write_pins(out, pins))
 
     dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
     manifest = {

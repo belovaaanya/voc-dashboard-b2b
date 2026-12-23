@@ -314,7 +314,7 @@ export function auditStates(period, channel) {
       name: 'all-filters',
       query: '?' + [
         ['segment', 'ММБ'], ['trigger', 'Экспорт выписки из раздела'], ['cp', 'Зарплатный проект'],
-        ['product', 'Валютный контроль'], ['domain', 'Лояльность'], ['role', 'Руководитель'], ['os', 'Android'],
+        ['product', 'Валютный контроль'], ['domain', 'Лояльность'], ['role', 'Предприниматель'], ['os', 'Android'],
       ].map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&'),
       expectContent: false,
     },

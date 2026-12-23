@@ -35,6 +35,8 @@ from voc_schema import (
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 
 ANCHOR_CHANNEL = "АБМ"
+# Четыре плитки «Главной» и ЛПР из списка «Другие роли»
+SAMPLE_ROLES = ("Предприниматель", "Бухгалтер", "Альфа-Босс", "Фин.эксперт", "ЛПР")
 ANCHOR_PERIOD = "2026-05"
 PREVIOUS_PERIOD = "2026-04"
 ANCHOR_VOC = 4.90
@@ -801,6 +803,38 @@ def check_detail_columns(extract: Extract) -> list[str]:
     return problems
 
 
+def check_role_weighted(extract: Extract) -> list[str]:
+    """VOC 2.1 плиток ролей собирается целиком: оценки, веса каждого дня, сценарии и свой план в обоих каналах и периодах."""
+    problems = []
+    rated = {(r.channel, r.role, period_of(r)) for r in extract.ratings if r.mark is not None}
+    fired = {(f.channel, f.role, f.date) for f in extract.firings if f.count > 0}
+    for channel in extract.channels:
+        scenarios = extract.scenarios.get(channel, {})
+        without = [trigger for trigger in extract.dictionaries.get(channel, {}) if not scenarios.get(trigger)]
+        if without:
+            problems.append(f"{channel}: триггеры без сценария {without}")
+        products = defaultdict(set)
+        for trigger, (_, product) in extract.dictionaries.get(channel, {}).items():
+            products[scenarios.get(trigger)].add(product)
+        mixed = [scenario for scenario, found in products.items() if scenario and len(found) > 1]
+        if mixed:
+            problems.append(f"{channel}: сценарии с разными продуктами {mixed}")
+        for period in (ANCHOR_PERIOD, PREVIOUS_PERIOD):
+            first, last = month_bounds(period)
+            days = [first.replace(day=number) for number in range(1, last.day + 1)]
+            for role in SAMPLE_ROLES:
+                if (channel, role, period) not in rated:
+                    problems.append(f"{channel} {period}: нет оценок роли «{role}»")
+                empty = [day for day in days if (channel, role, day) not in fired]
+                if empty:
+                    problems.append(f"{channel} {period}: у роли «{role}» нет срабатываний за {len(empty)} дн.")
+            if not any(row.channel == channel and row.version == "2.1" and row.segment is None
+                       and row.period_from is not None and row.period_to is not None
+                       and row.period_from <= first and last <= row.period_to for row in extract.plan):
+                problems.append(f"{channel} {period}: нет плана VOC 2.1")
+    return problems
+
+
 EXTRACT_CHECKS = [
     ("channel-sheet", check_channel_sheets),
     ("required-fields", check_required_fields),
@@ -840,6 +874,7 @@ SAMPLE_CHECKS = [
     ("detail-columns", check_detail_columns),
     ("agent-sample", check_agent_sample),
     ("event-sample", check_event_sample),
+    ("role-weighted", check_role_weighted),
 ]
 
 ALL_CHECKS = dict(EXTRACT_CHECKS + SAMPLE_CHECKS)
