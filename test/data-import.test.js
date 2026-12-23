@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dataImportControl, importHeader, importOutcome, isLocalHost, missingNotice, requestFailure } from '../site/js/shell/data-import.js';
+import { confluenceStatus, dataImportControl, importHeader, importOutcome, isLocalHost, missingNotice, requestFailure } from '../site/js/shell/data-import.js';
 import { AppRefused, request } from '../site/js/io/desktop.js';
 
 test('загрузка CSV: кнопка только у локального сервера, на Pages шапка прежняя', () => {
@@ -74,4 +74,11 @@ test('итог загрузки: прежние оценки, которых н�
     ['АБМ за 01.11–30.11.26 — 1 оценка', 'НИБ за 01.11–30.11.26 — 4 812 оценок']);
   assert.equal(notice.button.replace(/\s/g, ' '), 'Убрать 4 813 оценок');
   assert.equal(missingNotice([{ sheet: 'АБМ', files: ['a.csv'], from: '2026-11-01', to: '2026-11-30', count: 1 }]).button, 'Убрать 1 оценку');
+});
+
+test('список ненайденных триггеров не попадает в строку состояния Confluence', () => {
+  const text = confluenceStatus({ state: 'ok', checked_at: '2026-12-01T10:00:00Z', warnings: [
+    { code: 'import-unmapped', hint: 'Часть операций не нашлась' }, { code: 'import-unmapped-list', hint: 'Нет в справочнике АБМ: «Т»' }] });
+  assert.match(text, /Часть операций не нашлась/);
+  assert.doesNotMatch(text, /Нет в справочнике/);
 });

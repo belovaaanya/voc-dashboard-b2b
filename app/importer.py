@@ -33,7 +33,7 @@ from voc_schema import (
     SchemaError, as_channel, has_fragments, is_firings_export, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
-    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_FIRINGS, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_FIRINGS, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, SWALLOWED_ROWS, check_messages, schema_message, unmapped_messages,
 )
 from xlsx_to_json import (PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, remember_plans,
                           write_data)
@@ -166,6 +166,8 @@ class SheetStore:
         self._pending: set[str] = set()
         # История плана из последней сборки: пишется вместе с индексом, чтобы отклонённая загрузка её не дописала
         self._unsaved_plans: dict | None = None
+        # Принятые раньше файлы, где кавычка склеила строки: имя файла в хранилище → номер строки
+        self._swallowed: dict[str, int] = {}
 
     # ── индекс ─────────────────────────────────────────────────────────
 
@@ -260,7 +262,7 @@ class SheetStore:
     def _is_firings_export(self, file: str) -> bool:
         try:
             return is_firings_export(next(CsvSheet("", self.sheets_dir / file).iter_rows(max_row=1), ()))
-        except (UnicodeDecodeError, csv.Error, ValueError, OSError):
+        except (UnicodeDecodeError, csv.Error, ValueError, OSError, SchemaError):
             return False  # нечитаемый файл — отказ даст сборка, с её подсказкой
 
     def discard(self, staged: list[dict]) -> None:
@@ -511,7 +513,7 @@ class SheetStore:
                     found = as_channel(row[index]) if index < len(row) else ""
                     if found and found != name and found in channels:
                         return found
-        except (UnicodeDecodeError, csv.Error, ValueError, OSError):
+        except (UnicodeDecodeError, csv.Error, ValueError, OSError, SchemaError):
             return None  # нечитаемый файл — отказ даст сборка, с её подсказкой
         return None
 
@@ -584,7 +586,11 @@ class SheetStore:
                 sheet.excluded_codes = frozenset(entry.get("excluded", ()))
                 # Частей счётчика несколько: ошибка строки называет файл, а не лист
                 sheet.source = file_stem(_file_name(entry))
-            return read(workbook)
+                sheet.accepted = entry["file"] not in self._pending
+            result = read(workbook)
+            self._swallowed.update((entry["file"], sheet.swallowed_row) for sheet, entry in zip(workbook.worksheets, entries)
+                                   if sheet.swallowed_row)
+            return result
         except SchemaError as error:
             raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
         except UnicodeDecodeError:
@@ -596,10 +602,14 @@ class SheetStore:
     def _publish(self, extract, entries: list[dict]) -> tuple[list[dict], list[dict]]:
         """Предупреждения и листы без фрагментов, полностью заменённых новыми: лишние копии данных не копятся."""
         plans = remember_plans(self._plan_history(), extract.features)
+        unmapped = find_unmapped(extract)
         try:
-            write_data(extract, find_unmapped(extract), self.data_dir, SOURCE_NAME, local=True, plan_history=plans)
+            write_data(extract, unmapped, self.data_dir, SOURCE_NAME, local=True, plan_history=plans)
         except ConversionError as error:
             raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
         self._unsaved_plans = plans
         warnings = [_error(code, WARNING_HINTS.get(code, code)) for code in dict.fromkeys(import_warnings(extract, local=True))]
+        warnings += [_error("import-swallowed-rows", SWALLOWED_ROWS.format(file=file_stem(_file_name(entry)), row=self._swallowed[entry["file"]]))
+                     for entry in entries if entry["file"] in self._swallowed]
+        warnings += [_error("import-unmapped-list", hint) for hint in unmapped_messages(unmapped)]
         return warnings, [entry for position, entry in enumerate(entries) if position not in extract.dropped_fragments]

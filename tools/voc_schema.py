@@ -14,6 +14,7 @@ import pickle
 import re
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from pathlib import Path
@@ -223,6 +224,7 @@ FIRING_EXPORT_COLUMNS = frozenset({"product_channel_type", "create_date", "perso
 HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
 
 OPERATION_SEPARATOR = ";"
+QUOTES = re.compile("['\"«»„“”‟‘’‚`]")
 
 SEGMENTS = ["ММБ", "СБ", "КИБ"]
 NO_SEGMENT = "Без сегмента"
@@ -466,6 +468,74 @@ def split_operations(value: object) -> list[str]:
         trigger = as_text(part)
         if trigger and trigger not in result:
             result.append(trigger)
+    return result
+
+
+def _quote_key(trigger: str) -> str:
+    return QUOTES.sub('"', trigger)
+
+
+def _dictionary_spelling(dictionaries: dict[str, dict]) -> Callable[[str, str], str]:
+    """Триггер → его написание в справочнике канала, если отличаются только кавычки; несколько похожих — без догадок."""
+    spellings: dict[str, dict[str, list[str]]] = {}
+    for channel, mapping in dictionaries.items():
+        for trigger in mapping:
+            spellings.setdefault(channel, {}).setdefault(_quote_key(trigger), []).append(trigger)
+
+    def spelling(channel: str, trigger: str) -> str:
+        if trigger in dictionaries.get(channel, {}):
+            return trigger
+        found = spellings.get(channel, {}).get(_quote_key(trigger), [])
+        return found[0] if len(found) == 1 else trigger
+    return spelling
+
+
+def canonical_ratings(ratings: list[Rating], dictionaries: dict[str, dict]) -> list[Rating]:
+    spelling = _dictionary_spelling(dictionaries)
+    written: dict[tuple[str, str], str] = {}
+    result = []
+    for rating in ratings:
+        key = (rating.channel, rating.operation_name)
+        if key not in written:
+            triggers = split_operations(rating.operation_name)
+            renamed = [spelling(rating.channel, trigger) for trigger in triggers]
+            written[key] = rating.operation_name if renamed == triggers else OPERATION_SEPARATOR.join(renamed)
+        name = written[key]
+        result.append(rating if name == rating.operation_name else replace(rating, operation_name=name))
+    return result
+
+
+def canonical_firings(firings: list[FiringRow], dictionaries: dict[str, dict]) -> list[FiringRow]:
+    spelling = _dictionary_spelling(dictionaries)
+    return [replace(row, trigger=spelling(row.channel, row.trigger)) if row.trigger else row for row in firings]
+
+
+def canonical_labels(labels: list[LabelRow], dictionaries: dict[str, dict]) -> list[LabelRow]:
+    """В подписях канала нет: написание меняется, только если оно одно на все справочники и своей подписи у него нет."""
+    spelling = _dictionary_spelling({"": {trigger: None for mapping in dictionaries.values() for trigger in mapping}})
+    taken = {row.code for row in labels if row.dimension == "trigger"}
+    result = []
+    for row in labels:
+        code = spelling("", row.code) if row.dimension == "trigger" else row.code
+        if code != row.code and code not in taken:
+            taken.add(code)
+            row = replace(row, code=code)
+        result.append(row)
+    return result
+
+
+def canonical_insights(insights: list[InsightRow], dictionaries: dict[str, dict]) -> list[InsightRow]:
+    """Ответ агента по таблице аномалий прежней сборки остаётся при своём триггере; занятое написание не повторяется."""
+    spelling = _dictionary_spelling(dictionaries)
+    taken = {(row.date, row.channel, row.metric, row.item) for row in insights if row.dimension == "trigger"}
+    result = []
+    for row in insights:
+        item = spelling(row.channel, row.item) if row.dimension == "trigger" else row.item
+        key = (row.date, row.channel, row.metric, item)
+        if item != row.item and key not in taken:
+            taken.add(key)
+            row = replace(row, item=item)
+        result.append(row)
     return result
 
 
@@ -945,6 +1015,10 @@ def read_extract(workbook, *, local=False) -> Extract:
     dropped += replaced
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
+    ratings = canonical_ratings(ratings, dictionaries)
+    firings = canonical_firings(firings, dictionaries)
+    labels = canonical_labels(labels, dictionaries)
+    insights = canonical_insights(insights, dictionaries)
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],

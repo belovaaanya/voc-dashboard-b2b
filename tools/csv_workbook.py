@@ -20,7 +20,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from voc_schema import has_fragments
+from voc_schema import SchemaError, has_fragments
 
 DELIMITERS = (";", ",", "\t")
 SUFFIX = ".csv"
@@ -32,6 +32,11 @@ DECIMAL = re.compile(r"[+-]?\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|[+-]?\d+[.,]\d
 PERCENT = re.compile(r"(.+?)\s*%")
 # До трёх цифр: год в начале имени номером не считается.
 NUMBER_PREFIX = re.compile(r"^\d{1,3}[\s._-]+(?=\S)")
+
+
+LINE_BREAK = re.compile(r"\r\n|\r|\n")
+# В узкой таблице обычный текст с переносом неотличим от склеенных строк.
+MIN_COMPARED_WIDTH = 8
 
 
 class CsvNumber(float):
@@ -124,10 +129,59 @@ def detect_delimiter(header_line: str) -> str:
     return max(DELIMITERS, key=lambda delimiter: (width(delimiter), delimiter == ";"))
 
 
+def _misplaced_quote(record: str, delimiter: str) -> tuple[bool, int | None]:
+    """Кавычки записи по правилам `csv`: не закрыта ли последняя; разделителей в ячейке, где после закрывающей идёт текст."""
+    position, inside = 0, None
+    while True:
+        if record.startswith('"', position):
+            end = record.find('"', position + 1)
+            while end >= 0 and record.startswith('"', end + 1):
+                end = record.find('"', end + 2)
+            if end < 0:
+                return True, inside
+            if record[end + 1:end + 2] not in ("", delimiter, "\r", "\n"):
+                inside = max(inside or 0, record.count(delimiter, position, end))
+            position = end + 1
+        following = record.find(delimiter, position)
+        if following < 0:
+            return False, inside
+        position = following + 1
+
+
+def _fits_swallowed_rows(row: list[str], width: int, delimiter: str) -> bool:
+    """Чужая кавычка закрыла ячейку без следа: в ней ровно те разделители, которых недостаёт строке до и после разрыва."""
+    for index, value in enumerate(row):
+        first, *rest = [line.count(delimiter) for line in LINE_BREAK.split(value)]
+        if rest and first == width - 1 - index and rest[-1] == index + width - len(row):
+            return True
+    return False
+
+
+def swallows_rows(row: list[str], lines: list[str], width: int, delimiter: str) -> bool:
+    """Незакрытая кавычка склеила строки файла в одну запись."""
+    unclosed, inside = _misplaced_quote("".join(lines), delimiter)
+    if unclosed:
+        return len(row) < width or any(line.strip() for line in lines[1:])
+    if len(lines) < 2:
+        return False
+    if inside is not None:
+        return len(row) != width or inside >= width - 1
+    return width >= MIN_COMPARED_WIDTH and _fits_swallowed_rows(row, width, delimiter)
+
+
+def _recorded(file, lines: list[str]):
+    for line in file:
+        lines.append(line)
+        yield line
+
+
 class CsvSheet:
     def __init__(self, title: str, path: Path):
         self.title = title
         self.path = path
+        # Файл уже принят прежней версией: склеенные строки не блокируют новые загрузки, номер — в `swallowed_row`
+        self.accepted = False
+        self.swallowed_row: int | None = None
         with path.open("rb") as file:
             head = file.read(4)
         self.encoding = detect_encoding(head, path.read_bytes)
@@ -136,11 +190,28 @@ class CsvSheet:
 
     def iter_rows(self, min_row: int = 1, max_row: int | None = None, values_only: bool = True):
         with self.path.open(encoding=self.encoding, newline="") as file:
-            for number, row in enumerate(csv.reader(file, delimiter=self.delimiter), start=1):
+            lines: list[str] = []
+            width, number, row = 0, 0, []
+            for number, row in enumerate(csv.reader(_recorded(file, lines), delimiter=self.delimiter), start=1):
                 if max_row is not None and number > max_row:
                     return
+                width = width or len(row)
+                if len(lines) > 1:
+                    self._check_quotes(row, lines, width, number)
+                last = lines[:]
+                lines.clear()
                 if number >= min_row:
                     yield tuple(cell(value) for value in row)
+            if number:
+                self._check_quotes(row, last, width, number)
+
+    def _check_quotes(self, row: list[str], lines: list[str], width: int, number: int) -> None:
+        if not swallows_rows(row, lines, width, self.delimiter):
+            return
+        if self.accepted:
+            self.swallowed_row = number
+            return
+        raise SchemaError(f"лист «{getattr(self, 'source', self.title)}»: незакрытая кавычка, строка {number}")
 
 
 class CsvWorkbook:
