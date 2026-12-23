@@ -34,7 +34,7 @@ STUBS = {
 esac
 exit 0
 """,
-    "node": 'echo PRIVATE-CELL-SENTINEL\nexit "${VOC_NODE_EXIT:-0}"\n',
+    "node": 'echo PRIVATE-CELL-SENTINEL\nexit "$VOC_NODE_EXIT"\n',
 }
 
 
@@ -130,7 +130,7 @@ class LauncherTest(unittest.TestCase):
             script = cls.stubs / name
             script.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$VOC_START_TRACE"\n' + code)
             script.chmod(0o755)
-            subprocess.run([script], env={**os.environ, "VOC_START_TRACE": os.devnull},
+            subprocess.run([script], env={**os.environ, "VOC_START_TRACE": os.devnull, "VOC_NODE_EXIT": "0"},
                            capture_output=True, check=True)
 
     def setUp(self):
@@ -146,7 +146,8 @@ class LauncherTest(unittest.TestCase):
         self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
                     "VOC_START_TRACE": str(self.trace),
                     "PATH": str(self.root / ".venv/bin") + os.pathsep + os.environ["PATH"],
-                    "VOC_CHECK_EXIT": "0", "VOC_CONVERT_EXIT": "0", "VOC_NODE_EXIT": "0"}
+                    "VOC_CHECK_EXIT": "0", "VOC_CONVERT_EXIT": "0", "VOC_NODE_EXIT": "0",
+                    "VOC_LLM_EXIT": ""}
         for name in STUBS:
             (self.root / ".venv/bin" / name).symlink_to(self.stubs / name)
 
