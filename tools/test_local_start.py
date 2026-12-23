@@ -26,6 +26,16 @@ import voc_schema as vs
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = "PRIVATE-CELL-SENTINEL"
+STUBS = {
+    "python3": """case "$1" in
+  tools/check_data.py) exit "$VOC_CHECK_EXIT";;
+  tools/xlsx_to_json.py) echo PRIVATE-CELL-SENTINEL; exit "$VOC_CONVERT_EXIT";;
+  tools/llm_gateway.py) [ -z "$VOC_LLM_EXIT" ] || exit "$VOC_LLM_EXIT"; echo "${VOC_LLM_STATE:-off}";;
+esac
+exit 0
+""",
+    "node": 'echo PRIVATE-CELL-SENTINEL\nexit "${VOC_NODE_EXIT:-0}"\n',
+}
 
 
 class SafeReportTest(unittest.TestCase):
@@ -110,6 +120,19 @@ class SafeReportTest(unittest.TestCase):
 
 
 class LauncherTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # macOS проверяет новый исполняемый файл при первом запуске: заглушки общие и запускаются заранее, вне таймаута.
+        stubs = tempfile.TemporaryDirectory(prefix="voc-stubs-")
+        cls.addClassCleanup(stubs.cleanup)
+        cls.stubs = Path(stubs.name)
+        for name, code in STUBS.items():
+            script = cls.stubs / name
+            script.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$VOC_START_TRACE"\n' + code)
+            script.chmod(0o755)
+            subprocess.run([script], env={**os.environ, "VOC_START_TRACE": os.devnull},
+                           capture_output=True, check=True)
+
     def setUp(self):
         self.workspace = tempfile.TemporaryDirectory(prefix="voc-launch-")
         self.addCleanup(self.workspace.cleanup)
@@ -124,21 +147,8 @@ class LauncherTest(unittest.TestCase):
                     "VOC_START_TRACE": str(self.trace),
                     "PATH": str(self.root / ".venv/bin") + os.pathsep + os.environ["PATH"],
                     "VOC_CHECK_EXIT": "0", "VOC_CONVERT_EXIT": "0", "VOC_NODE_EXIT": "0"}
-        self.stub("python3", """case "$1" in
-  tools/check_data.py) exit "$VOC_CHECK_EXIT";;
-  tools/xlsx_to_json.py) echo PRIVATE-CELL-SENTINEL; exit "$VOC_CONVERT_EXIT";;
-esac
-case "$1" in
-  tools/llm_gateway.py) echo "${VOC_LLM_STATE:-off}";;
-esac
-exit 0
-""")
-        self.stub("node", "echo PRIVATE-CELL-SENTINEL\nexit \"$VOC_NODE_EXIT\"\n")
-
-    def stub(self, name, code):
-        script = self.root / ".venv/bin" / name
-        script.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$VOC_START_TRACE"\n' + code)
-        script.chmod(0o755)
+        for name in STUBS:
+            (self.root / ".venv/bin" / name).symlink_to(self.stubs / name)
 
     def launch(self):
         return subprocess.run(["bash", str(self.root / "start.sh")], cwd=self.workspace.name,
@@ -255,11 +265,7 @@ exit 0
                 self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
 
     def test_failed_status_check_keeps_launch_going(self):
-        self.stub("python3", """case "$1" in
-  tools/llm_gateway.py) exit 1;;
-esac
-exit 0
-""")
+        self.env["VOC_LLM_EXIT"] = "1"
         result = self.launch()
         self.assertEqual(result.returncode, 0)
         self.assertIn("tools/local_server.py", self.trace.read_text())
