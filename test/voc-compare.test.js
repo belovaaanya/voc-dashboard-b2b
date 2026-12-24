@@ -137,7 +137,7 @@ const { renderCompareCategories, renderCompareRoles, renderCompareTriggers } = a
 const { resolveState } = await import('../site/js/state/resolve-state.js');
 const { setDeveloperAllowed } = await import('../site/js/state/developer-mode.js');
 
-const contextOf = (overrides = {}) => ({ rows, rows21: overrides.rows ?? rows, reference, period: MAY, label: (_dimension, value) => value, state: { channel: 'АБМ' }, ...overrides });
+const contextOf = (overrides = {}) => ({ rows, rows21: overrides.rows ?? rows, reference, period: MAY, exportPeriod: MAY, exportPeriod21: MAY, label: (_dimension, value) => value, state: { channel: 'АБМ' }, ...overrides });
 const card = (id) => {
   const block = createBlock({ id, title: id });
   document.body.append(block.element);
@@ -223,4 +223,41 @@ test('роль выбирают и вне четырёх главных; у ро
   assert.match(block.element.textContent, /За\sпериод\sнет\sоценок/);
   pick('Все роли');
   assert.ok(block.element.querySelector('.gap-table'));
+});
+
+const plain = (block) => block.element.textContent.replace(/\s/g, ' ');
+
+test('срабатывание без триггера весит в своём сценарии, но строкой триггера не становится', () => {
+  const unnamed = { ...slice(), reference: { ...reference, firings: [...firings, { ...fired(null, 400), scenario: 'Платёж' }, { ...fired(null, 5), scenario: 'Чужой' }] } };
+  assert.equal(compareRoles(unnamed).roles[0].firings, 1400);
+  assert.ok(compareTriggers(unnamed).items.every(({ key }) => key));
+});
+
+test('выгрузка VOC 2.1 только другого канала: оценки не загружены, а не «нет за период»', () => {
+  const nib = { ...slice(), rows21: rows.filter(({ channel }) => channel === 'НИБ') };
+  assert.ok(nib.rows21.length);
+  const { total, roles } = compareRoles(nib);
+  assert.deepEqual([...new Set([total, ...roles].map(({ missing }) => missing))], [NO_EXPORT]);
+  assert.equal(compareTriggers(nib).missing, NO_EXPORT);
+});
+
+test('период шире выгрузки VOC 2.1 подписан во всех карточках; совпадает — подписи нет', () => {
+  for (const [id, render] of [['compare-roles', renderCompareRoles], ['compare-triggers', renderCompareTriggers], ['compare-categories', renderCompareCategories]]) {
+    const block = card(id);
+    render(block, contextOf({ exportPeriod21: { from: '2026-05-01', to: '2026-05-10' } }));
+    assert.match(plain(block), /Период шире выгрузки VOC 2\.1: её оценки — с 01\.05\.26 по 10\.05\.26/, id);
+    render(block, contextOf());
+    assert.doesNotMatch(plain(block), /Период шире/, id);
+  }
+});
+
+test('сторона без оценок называет причину, а не показывает нулевую долю', () => {
+  const triggers = card('compare-triggers');
+  renderCompareTriggers(triggers, contextOf({ rows: [], rows21: rows }));
+  assert.match(plain(triggers), /За период нет оценок для VOC 1\.0\./);
+  assert.doesNotMatch(plain(triggers), /0,0 % оценок/);
+
+  const categories = card('compare-categories');
+  renderCompareCategories(categories, contextOf({ rows: rows.filter(({ mark }) => mark === 5), rows21: null }));
+  assert.match(plain(categories), /нет жалоб с категорией негатива.*Не загружены оценки для VOC 2\.1/);
 });

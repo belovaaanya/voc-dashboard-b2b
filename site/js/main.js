@@ -366,6 +366,7 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions, expo
     /* Оценки выгрузки VOC 2.1 на любой странице — для сверки версий; null — не загружена (`failed21` — не получена) */
     rows21: env.voc21?.rows ?? null,
     failed21: env.failed21,
+    exportPeriod21: env.voc21?.manifestPeriod ?? null,
     /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса в оценку»; без фильтров среза, нет листа — [] */
     audience: env.reference?.audience ?? [],
     /* J-?: с какого месяца канал размечен по эмоциям («YYYY-MM» или null) — блок подписывает, если период шире */

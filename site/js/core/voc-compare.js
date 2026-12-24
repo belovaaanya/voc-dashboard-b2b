@@ -23,8 +23,10 @@ function uncountedRatings(ratings, { scenarios }, mapping) {
   return ratings.filter((row) => ![...scenariosOf(row, mapping)].some((name) => counted.has(name))).length;
 }
 
-const missingOf = (rows21, ratings21, detail) => {
-  if (!rows21) return NO_EXPORT;
+/* Выгрузка одного канала не отвечает за другой: у него она не загружена */
+const hasExport = (rows21, channel) => Boolean(rows21?.some((row) => row.channel === channel));
+const missingOf = ({ rows21, channel }, ratings21, detail) => {
+  if (!hasExport(rows21, channel)) return NO_EXPORT;
   return ratings21.length ? missingWeighted(detail) : NO_RATINGS_21;
 };
 
@@ -33,11 +35,11 @@ function versionsOf({ ratings, ratings21 }, { rows21, reference, channel, role, 
   const voc10 = voc(ratings);
   return { role, ratings: ratings.length, ratings21: ratings21.length, firings: detail.weight,
     uncounted: uncountedRatings(ratings21, detail, reference?.operations?.[channel] ?? {}), voc10, voc21: detail.voc,
-    gap: gapOf(voc10, detail.voc), missing: missingOf(rows21, ratings21, detail) };
+    gap: gapOf(voc10, detail.voc), missing: missingOf({ rows21, channel }, ratings21, detail) };
 }
 
-const withoutRole = ({ ratings, ratings21 }, rows21) => ({ role: null, ratings: ratings.length, ratings21: ratings21.length, firings: 0,
-  uncounted: ratings21.length, voc10: voc(ratings), voc21: null, gap: null, missing: rows21 ? NO_ROLE_FIRINGS : NO_EXPORT });
+const withoutRole = ({ ratings, ratings21 }, exported) => ({ role: null, ratings: ratings.length, ratings21: ratings21.length, firings: 0,
+  uncounted: ratings21.length, voc10: voc(ratings), voc21: null, gap: null, missing: exported ? NO_ROLE_FIRINGS : NO_EXPORT });
 
 const ratedIn = (rows, channel, { from, to }) => (rows ?? []).filter((row) => row.channel === channel && Number.isFinite(row.mark)
   && row.appeal_date >= from && row.appeal_date <= to);
@@ -60,7 +62,7 @@ export function compareRoles({ rows, rows21, reference, channel, period }) {
   return {
     channel,
     total: versionsOf(all, { ...slice, role: ALL_ROLES }),
-    roles: roles.map(([role, list]) => (role === null ? withoutRole(list, rows21) : versionsOf(list, { ...slice, role }))),
+    roles: roles.map(([role, list]) => (role === null ? withoutRole(list, hasExport(rows21, channel)) : versionsOf(list, { ...slice, role }))),
   };
 }
 
@@ -119,6 +121,8 @@ function compareInfluence({ rows, rows21, reference, channel, role, period }, { 
   }
   const firings = ownFirings ? firingsIn({ reference, channel, role }, period) : [];
   for (const { trigger, count, scenario: own } of firings) {
+    /* Срабатывание без триггера известно только по сценарию: весит в нём, но строкой не становится */
+    if (!trigger) continue;
     const entry = entryOf(entries, trigger);
     entry.firings += count;
     const scenario = mapping[trigger]?.scenario ?? own;
@@ -142,7 +146,7 @@ function compareInfluence({ rows, rows21, reference, channel, role, period }, { 
   });
   /* Первыми — где версии расходятся сильнее; без разницы — по числу оценок */
   const items = compared.sort((left, right) => Math.abs(right.gap ?? 0) - Math.abs(left.gap ?? 0) || right.ratings - left.ratings || right.ratings21 - left.ratings21 || left.key.localeCompare(right.key, 'ru'));
-  return { items, ratings: ratings.length, ratings21: ratings21.length, missing: missingOf(rows21, ratings21, detail) };
+  return { items, ratings: ratings.length, ratings21: ratings21.length, missing: missingOf({ rows21, channel }, ratings21, detail) };
 }
 
 const triggersOf = (row) => (row.operations?.length ? row.operations : [UNLABELLED]);
