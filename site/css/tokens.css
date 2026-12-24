@@ -801,6 +801,11 @@
   --problem-name-flat: 240px;
   /* J-130: поле поиска по проблематике над таблицей топа */
   --problem-search-width: 320px;
+  /* Служебная строка над заголовком: кнопка рядом с текстом, а не у дальнего края страницы */
+  --notice-width: 600px;
+  --notice-action-fill: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
+  --notice-action-hover-share: 18%;
+  --notice-action-fill-hover: color-mix(in srgb, var(--color-text-strong) var(--notice-action-hover-share), transparent);
   /* J-145: колонки числа и доли в распределении оценок: «10 564» и «(93,3 %)» цифрами одной ширины */
   --distribution-count-width: 6ch;
   --distribution-percent-width: 8ch;
