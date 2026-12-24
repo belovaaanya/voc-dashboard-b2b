@@ -45,6 +45,9 @@ ROLES = ["ratings", "verbatim", "reference"]
 PINS_ROLE = "pins"
 # Срабатывания триггеров — только если лист загружен: веса VOC 2.1
 FIRINGS_ROLE = "firings"
+# Оценки и тексты выгрузки VOC 2.1 — только если она загружена. Пинов у неё нет: «Сравнение выборок» считает VOC 1.0
+RATINGS21_ROLE = "ratings-21"
+VERBATIM21_ROLE = "verbatim-21"
 
 UNMAPPED_LABEL = "Без сопоставления"
 
@@ -73,7 +76,7 @@ def reject_unrepresentable(extract: Extract) -> None:
             problems.append(f"{where}: нечисловой value")
         if answer.date is None:
             problems.append(f"{where}: пустая или нечитаемая date")
-    channels = {rating.channel for rating in extract.ratings}
+    channels = set(extract.channels)
     for row in extract.rollouts:
         if row.date is None:
             problems.append(f"{ROLLOUTS_SHEET}:{row.row}: пустая или нечитаемая дата")
@@ -97,6 +100,8 @@ def reject_unrepresentable(extract: Extract) -> None:
             + ("\n  …" if len(problems) > 10 else "")
             + "\nполный разбор — python3 tools/check_data.py"
         )
+    if extract.voc21:
+        reject_unrepresentable(extract.voc21)
     if not any(rating.mark is not None for rating in extract.ratings):
         raise ConversionError("в выгрузке нет заполненных оценок MARK1_VALUE / mark1")
 
@@ -220,6 +225,19 @@ def export_scenarios(ratings) -> dict[str, dict[str, str]]:
         if rating.scenario and rating.mark is not None:
             for trigger in rating.operations:
                 counts.setdefault(rating.channel, {}).setdefault(trigger, Counter())[rating.scenario] += 1
+    return _most_frequent(counts)
+
+
+def firing_scenarios(firings) -> dict[str, dict[str, str]]:
+    """Канал → триггер → сценарий ДКО счётчика; при расхождении — с наибольшим числом срабатываний."""
+    counts: dict[str, dict[str, Counter]] = {}
+    for row in firings:
+        if row.trigger and row.scenario:
+            counts.setdefault(row.channel, {}).setdefault(row.trigger, Counter())[row.scenario] += row.count
+    return _most_frequent(counts)
+
+
+def _most_frequent(counts: dict[str, dict[str, Counter]]) -> dict[str, dict[str, str]]:
     return {
         channel: {trigger: min(found, key=lambda name: (-found[name], name)) for trigger, found in triggers.items()}
         for channel, triggers in counts.items()
@@ -239,10 +257,12 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "kp": UNMAPPED_LABEL,
             "product": UNMAPPED_LABEL,
         }
-    # Сценарий ДКО триггера — из выгрузки, без него — из колонки справочника; ключ у каждого триггера, без сценария — null
-    exported = export_scenarios(extract.ratings)
-    scenarios = {channel: {**extract.scenarios.get(channel, {}), **exported.get(channel, {})}
-                 for channel in extract.scenarios.keys() | exported.keys()}
+    # Оценки — только выгрузки VOC 2.1: в выгрузке VOC 1.0 сценарий у канала один, и веса не работали бы
+    sources = (extract.scenarios, export_scenarios(extract.voc21.ratings if extract.voc21 else ()), firing_scenarios(extract.firings))
+    scenarios: dict[str, dict[str, str | None]] = {}
+    for source in sources:
+        for channel, mapping in source.items():
+            scenarios.setdefault(channel, {}).update(mapping)
     for channel, mapping in operations.items():
         if channel in scenarios:
             for trigger, entry in mapping.items():
@@ -292,15 +312,6 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
          for row in extract.audience),
         key=lambda item: (item["channel"], item["segment"] or "", item["month"] or ""),
     )
-    # J-?: с какого месяца канал размечен по эмоциям — блоки подписывают «эмоции размечены с сентября»,
-    # если период шире; канала без разметки в словаре нет
-    labelled_from: dict[str, str] = {}
-    for rating in extract.ratings:
-        # Те же оценки, что попадут в ratings (с баллом); разметкой считается класс или накал
-        if (rating.emotion is not None or rating.emotion_intensity is not None) and rating.appeal_date is not None and rating.mark is not None:
-            month = rating.appeal_date.strftime("%Y-%m")
-            if month < labelled_from.get(rating.channel, "9999-99"):
-                labelled_from[rating.channel] = month
     incidents = [
         {"channel": row.channel, "date": row.date.isoformat(), "effect": incident_effect(row.effect),
          "description": row.description, **({"product": row.product} if row.product else {}),
@@ -319,8 +330,22 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
         "incidents": incidents,
         "audience": audience,
         "features": build_features(extract.features, plan_history),
-        "emotions": {"labelled_from": dict(sorted(labelled_from.items()))},
+        "emotions": {"labelled_from": emotions_labelled_from(extract.ratings),
+                     **({"labelled_from_21": emotions_labelled_from(extract.voc21.ratings)} if extract.voc21 else {})},
     }
+
+
+def emotions_labelled_from(ratings) -> dict[str, str]:
+    """J-?: с какого месяца канал размечен по эмоциям — блоки подписывают «эмоции размечены с сентября»,
+    если период шире; канала без разметки в словаре нет."""
+    labelled_from: dict[str, str] = {}
+    for rating in ratings:
+        # Те же оценки, что попадут в ratings (с баллом); разметкой считается класс или накал
+        if (rating.emotion is not None or rating.emotion_intensity is not None) and rating.appeal_date is not None and rating.mark is not None:
+            month = rating.appeal_date.strftime("%Y-%m")
+            if month < labelled_from.get(rating.channel, "9999-99"):
+                labelled_from[rating.channel] = month
+    return dict(sorted(labelled_from.items()))
 
 
 def _iso_day(value: object) -> str | None:
@@ -370,8 +395,8 @@ def build_features(rows: list[FeatureRow], plan_history: dict | None = None) -> 
 
 
 def build_firings(extract: Extract) -> dict:
-    """Срабатывания по дням: `counts[i]` — за `dates[i]`. Роли без оценок в канале не пишутся: взвешивать в них нечего."""
-    rated = {(rating.channel, rating.role) for rating in extract.ratings if rating.mark is not None and rating.role}
+    """Срабатывания по дням: `counts[i]` — за `dates[i]`. Роли без оценок VOC 2.1 в канале не пишутся: взвешивать в них нечего."""
+    rated = {(rating.channel, rating.role) for rating in (extract.voc21.ratings if extract.voc21 else ()) if rating.mark is not None and rating.role}
     rows = [row for row in extract.firings if (row.channel, row.role) in rated]
     dates = sorted({row.date for row in rows})
     index = {day: position for position, day in enumerate(dates)}
@@ -386,7 +411,7 @@ def build_firings(extract: Extract) -> dict:
 
 
 def find_unmapped(extract: Extract) -> set[tuple[str, str]]:
-    unmapped = set()
+    unmapped = find_unmapped(extract.voc21) if extract.voc21 else set()
     for rating in extract.ratings:
         if rating.mark is None:
             continue
@@ -407,6 +432,11 @@ def default_periods(last: date) -> dict[str, str]:
     """
     previous = date(last.year, last.month, 1) - timedelta(days=1)
     return {"current": f"{last:%Y-%m}", "previous": f"{previous:%Y-%m}"}
+
+
+def export_period(ratings) -> dict[str, str]:
+    dates = sorted(rating.appeal_date for rating in ratings if rating.mark is not None)
+    return {"from": dates[0].isoformat(), "to": dates[-1].isoformat(), **default_periods(dates[-1])}
 
 
 def dump(payload: object) -> bytes:
@@ -487,15 +517,16 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     if (pins := build_pins(extract))["items"]:
         files.append(write_pins(out, pins))
 
-    dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
+    if extract.voc21:
+        ratings21, verbatim21 = build_ratings(extract.voc21), build_verbatim(extract.voc21)
+        files += [{**write_hashed(out, RATINGS21_ROLE, ratings21), "rows": len(ratings21)},
+                  {**write_hashed(out, VERBATIM21_ROLE, verbatim21), "rows": len(verbatim21["items"])}]
+
     manifest = {
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "source": source_name,
-        "period": {
-            "from": dates[0].isoformat(),
-            "to": dates[-1].isoformat(),
-            **default_periods(dates[-1]),
-        },
+        "period": export_period(extract.ratings),
+        **({"period_21": export_period(extract.voc21.ratings)} if extract.voc21 else {}),
         "channels": extract.channels,
         **({"import_profile": "local", "import_warnings": extract.import_warnings,
             "import_resolved_conflicts": extract.resolved_conflicts} if local else {}),
@@ -505,7 +536,7 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
         "files": files,
     }
     write_manifest(out, manifest)
-    return files, clean_stale(out, [*ROLES, PINS_ROLE, FIRINGS_ROLE], {file["name"] for file in files})
+    return files, clean_stale(out, [*ROLES, PINS_ROLE, FIRINGS_ROLE, RATINGS21_ROLE, VERBATIM21_ROLE], {file["name"] for file in files})
 
 
 def main() -> int:

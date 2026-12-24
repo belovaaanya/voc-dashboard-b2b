@@ -9,6 +9,7 @@ import { recentCache } from './recent.js';
 export const VOC_21 = '2.1';
 export const VOC_10 = '1.0';
 
+export const NO_EXPORT = 'Не загружены оценки для VOC 2.1';
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
 
 const inPeriod = (date, { from, to }) => date >= from && date <= to;

@@ -1,0 +1,18 @@
+/** Дашборд без выгрузки VOC 2.1: страницы ролей говорят, чего нет, и не показывают оценки VOC 1.0 (docs/data-model.md §3.9). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { startDashboard } from './helpers/dashboard-harness.js';
+
+test('без выгрузки VOC 2.1: «Главная» и страница роли пусты с причиной, страница по всем ролям работает', async () => {
+  const { document, go, settle } = await startDashboard({ hostname: 'localhost', voc21: false, search: '?page=roles' });
+  const text = () => document.body.textContent.replace(/\s/g, ' ');
+  assert.match(text(), /Нет данных для VOC 2\.1Не загружены оценки для VOC 2\.1/);
+  go('?page=role-owner');
+  await settle();
+  assert.match(text(), /Не загружены оценки для VOC 2\.1: страница появится/);
+  assert.equal(document.querySelectorAll('.state--error').length, 0);
+  go('?page=voc');
+  await settle();
+  assert.match(text(), /На этой странице VOC 1\.0/);
+  assert.doesNotMatch(text(), /страница появится/, 'positive control: на странице по всем ролям пометки нет');
+});

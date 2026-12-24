@@ -513,13 +513,15 @@ export function rolesReady(context) {
 }
 
 function rolesOf(context) {
-  if (!context.channelRows.length) return null;
+  const weighted = context.state.vocVersion === VOC_21;
+  const noExport = weighted && !context.channelRows.length;
+  if (!context.channelRows.length && !noExport) return null;
   const rows = roleRows(context);
   const { reference, period } = context;
   const build = () => ({ reference, roles: buildRoles({ rows, period, reference, channel: context.state.channel,
     /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
     dataRange: { to: latestDate(context.channelRows) },
-    includeCashback: context.state.includeCashback !== false, version: context.state.vocVersion === VOC_21 ? VOC_21 : null }) });
+    includeCashback: context.state.includeCashback !== false, version: weighted ? VOC_21 : null, noExport }) });
   return rolesCache(rows, rolesKey(context), build, (saved) => saved.reference === reference).roles;
 }
 
@@ -803,7 +805,7 @@ export const digestRole = (index) => (block, context) => {
   const content = element('div', 'role-card');
   if (!role.count || role.missing) {
     content.classList.add('role-card--empty');
-    content.append(statusPanel('role-card__none', role.count
+    content.append(statusPanel('role-card__none', role.missing
       ? { title: 'Нет данных для VOC 2.1', detail: role.missing, look: 'quiet' }
       : { title: 'Нет оценок за период', look: 'quiet' }));
     block.setContent(content);

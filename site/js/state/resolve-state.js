@@ -18,13 +18,13 @@ import { HOME_PAGE, LOCAL_PERIOD_BLOCKS, PAGES, ROLE_FOCUS_PAGE, ROLE_PAGES, foc
 export const SHARED_PERIOD = 'dynamics';
 
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
-export function resolveLocalPeriods(requested, manifestPeriod) {
+export function resolveLocalPeriods(requested, manifestPeriod, otherExports = []) {
   const periods = {};
   for (const id of LOCAL_PERIOD_BLOCKS) {
     const local = requested.local?.[id];
     if (!local) continue;
     try {
-      periods[id] = periodFromState(local, null, manifestPeriod);
+      periods[id] = periodFromState(local, null, manifestPeriod, otherExports);
     } catch {
       /* невалидный local period — блок показывает общий */
     }
@@ -81,12 +81,20 @@ function withVersion({ vocVersion: asked, weighted: _derived, ...rest }) {
   return { ...rest, vocVersion: VOC_21, ...(rest.page === HOME_PAGE || ROLE_PAGES[rest.page] ? { weighted: true } : {}) };
 }
 
-/* Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41) */
-export function resolveState(asked, { rows, reference, channels, fallbackPeriod, manifestPeriod }) {
+const NO_ROWS = [];
+
+/*
+  Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41).
+  `voc21` — `{ rows, fallbackPeriod, manifestPeriod }` выгрузки VOC 2.1: страница с VOC 2.1 берёт оценки и границы дат
+  только из неё; `null` — не загружена, оценок нет
+*/
+export function resolveState(asked, { voc21 = null, reference, channels, ...plain }) {
   /* J-151: страница — из URL; без неё, с неизвестной и «в разработке» вне режима разработчика — «Главная» (`HOME_PAGE`) */
   const requested = withVersion(ofPage(asked));
-  const period = periodFromState(requested, fallbackPeriod, manifestPeriod);
-  const localPeriods = resolveLocalPeriods(requested, manifestPeriod);
+  const { rows, fallbackPeriod, manifestPeriod } = requested.weighted ? voc21 ?? { ...plain, rows: NO_ROWS } : plain;
+  const bothExports = voc21 ? [plain.manifestPeriod, voc21.manifestPeriod] : [];
+  const period = periodFromState(requested, fallbackPeriod, manifestPeriod, bothExports);
+  const localPeriods = resolveLocalPeriods(requested, manifestPeriod, bothExports);
   const focusPeriods = localPeriods[SHARED_PERIOD] ? [localPeriods[SHARED_PERIOD]] : [];
   const channel = pageChannel(requested.page, channels)
     ?? (requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null);
@@ -117,5 +125,5 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   if (driver) state.driver = driver;
   else delete state.driver;
   if (Object.hasOwn(requested, 'detailEvent')) state.detailEvent = resolvedDetailEvent(requested, channel, state.focus);
-  return { state, period, localPeriods, eligible, allRoles, dimensions };
+  return { state, period, localPeriods, eligible, allRoles, dimensions, exportRows: rows, exportPeriod: manifestPeriod };
 }
