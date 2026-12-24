@@ -39,7 +39,7 @@ function assertFigmaComposition(source, css) {
 
 test('VB-1 main SHOULD expose one lazy verbatim provider to both registered blocks', () => {
   assert.match(MAIN, /loadVerbatim as loadVerbatimFile/);
-  assert.match(MAIN, /verbatimPromise \?\?=/);
+  assert.match(MAIN, /texts\.promise \?\?=/);
   assert.match(MAIN, /\bverbatim\b/);
   assert.match(MAIN, /\brequestVerbatim\b/);
   assert.match(MAIN, /id: 'verbatim-cards'.*render: renderVerbatimCards/);

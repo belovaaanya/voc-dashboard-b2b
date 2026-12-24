@@ -24,8 +24,9 @@ const ROWS = [
   row('cash', 'Предприниматель', 'ММБ', 'НИБ', { operations: ['Подтверждение категорий кэшбека'] }),
 ];
 const manifestPeriod = { from: '2026-05-01', to: '2026-05-31' };
+const exportOf = (rows) => ({ rows, fallbackPeriod: { preset: 'month', ...manifestPeriod, complete: true }, manifestPeriod });
 const resolve = (requested, rows = ROWS) => resolveState({ filters: {}, ...requested },
-  { rows, reference: {}, channels: ['АБМ', 'НИБ'], fallbackPeriod: { preset: 'month', ...manifestPeriod, complete: true }, manifestPeriod });
+  { ...exportOf(rows), voc21: exportOf(rows), reference: {}, channels: ['АБМ', 'НИБ'] });
 const ids = (rows) => rows.map(({ voc_ccode: id }) => id);
 
 test('оценки роли — по разметке выгрузки', () => {

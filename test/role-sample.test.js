@@ -21,7 +21,7 @@ function convertSample() {
     const read = (name) => JSON.parse(readFileSync(path.join(out, name), 'utf8'));
     const manifest = read('manifest.json');
     const payload = (role) => read(manifest.files.find((file) => file.role === role).name);
-    return { period: defaultPeriod(manifest.period), rows: payload('ratings'), reference: { ...payload('reference'), firings: expandFirings(payload('firings')) } };
+    return { period: defaultPeriod(manifest.period_21), rows: payload('ratings-21'), reference: { ...payload('reference'), firings: expandFirings(payload('firings')) } };
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

@@ -15,7 +15,8 @@ const rows = [
   rating({ channel: 'НИБ', segment: 'КИБ', operations: ['B'], appeal_date: '2026-05-12' }),
 ];
 const channels = ['АБМ', 'НИБ'];
-const resolve = (requested) => resolveState(requested, { rows, reference, channels, fallbackPeriod, manifestPeriod });
+/* Те же оценки в обеих выгрузках: разбор состояния от версии VOC не зависит; разные выгрузки — в voc-version.test.js */
+const resolve = (requested) => resolveState(requested, { rows, voc21: { rows, fallbackPeriod, manifestPeriod }, reference, channels, fallbackPeriod, manifestPeriod });
 const event = (overrides = {}) => ({ channel: 'АБМ', dimension: 'segment', key: 'ММБ', days: ['2026-05-10'], ...overrides });
 
 test('RS-1 модуль без DOM и истории браузера: его можно звать из Node', () => {

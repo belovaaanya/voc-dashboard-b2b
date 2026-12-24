@@ -19,7 +19,7 @@ import { roundImpact } from './round.js';
 import { MINIMUM_RATINGS, sampleSufficiency } from './sufficiency.js';
 import { damageOf, negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
-import { VOC_21, missingWeighted, weightedMeasure, weightedProducts } from './voc-weighted.js';
+import { NO_EXPORT, VOC_21, missingWeighted, weightedMeasure, weightedProducts } from './voc-weighted.js';
 
 /* План руководства по стабильности: урон «Сбоев / тех. проблем» не сильнее −0,055 пункта VOC в месяц. Может меняться */
 export const STABILITY_PLAN = -0.055;
@@ -484,9 +484,9 @@ function rolePeriods(selected, lastDate) {
 /*
   `period` — период шапки (`preset`, `from`, `to`, `complete`). `dataRange` — границы выгрузки канала до фильтров
   страницы (сегмент, ОС): незаконченный месяц и окно линии определяет выгрузка, а не срез — в узком сегменте последняя
-  оценка могла быть раньше конца месяца
+  оценка могла быть раньше конца месяца. `noExport` — у канала нет выгрузки VOC 2.1: плитки называют причину
 */
-export function buildRoles({ rows: channelRows, period: selected, reference, channel, dataRange = null, includeCashback = true, version = null }) {
+export function buildRoles({ rows: channelRows, period: selected, reference, channel, dataRange = null, includeCashback = true, version = null, noExport = false }) {
   const weighted = version === VOC_21;
   /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
   const rows = weighted ? channelRows : dashboardRows(channelRows, { includeCashback }, reference);
@@ -497,7 +497,7 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
   const weekBuckets = monthsOnly ? [] : weekBucketsOf(rows, lineWeeks);
   const byMonth = new Map(trendMonths.map((key) => [key, inMonth(rows, key)]));
   /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за период», а не дыра */
-  const roles = rows.some(({ role }) => ROLE_ORDER.includes(role)) ? ROLE_ORDER : [];
+  const roles = noExport || rows.some(({ role }) => ROLE_ORDER.includes(role)) ? ROLE_ORDER : [];
   return {
     channel,
     month,
@@ -528,7 +528,7 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
         role,
         rule,
         ...now,
-        missing: detail && missingWeighted(detail),
+        missing: noExport ? NO_EXPORT : now.count && detail ? missingWeighted(detail) : null,
         covered: detail && coveredShare(detail),
         delta: now.voc === null || was.voc === null ? null : now.voc - was.voc,
         /* J-172: прошлый период без оценок — дельты нет, а не «+всё» от нуля */

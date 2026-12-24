@@ -38,7 +38,7 @@ import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
 import { syncSnow } from './shell/snow.js';
 import { lastRatingDates, localToday } from './core/freshness.js';
 import { tag } from './components/tag.js';
-import { VOC_21, weightedMeasure } from './core/voc-weighted.js';
+import { NO_EXPORT, VOC_21, weightedMeasure } from './core/voc-weighted.js';
 import { bindShortWords } from './core/format.js';
 import { element } from './ui/dom.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
@@ -197,11 +197,11 @@ const PROBLEMS_PERIOD = 'problems';
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems'];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
-/* Считают по среднему всех оценок — влияние, урон, снижения: формулы VOC 2.1 у них нет, поэтому в VOC 2.1 подписаны */
+/* Считают по среднему всех оценок — влияние, урон, снижения: формулы с весами у них нет, поэтому в VOC 2.1 подписаны */
 const PLAIN_VOC_BLOCKS = new Set(['summary', 'insights', 'antidrivers', 'verbatim-cards']);
 function plainVocTag() {
-  const node = tag('VOC 1.0', 'neutral');
-  node.title = 'Средняя оценка: для VOC 2.1 такого расчёта нет. Оценки — те же, что у VOC 2.1 на этой странице: роль по разметке, с кэшбеком';
+  const node = tag('Без весов', 'neutral');
+  node.title = 'Средняя оценка выгрузки VOC 2.1 без весов по срабатываниям: такого расчёта для этого блока нет';
   return node;
 }
 
@@ -322,7 +322,7 @@ function keepUrlComplete(state) {
 }
 
 /* Один контекст на отрисовку: все блоки получают одну ссылку на срез (контракт — docs/ui-shell.md) */
-function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { setState, verbatim, requestVerbatim, pins, requestPins }) {
+function sliceContext(env, { state, period, eligible, allRoles, dimensions, exportRows, exportPeriod }, { setState, verbatim, requestVerbatim, pins, requestPins }) {
   const select = createSelector({ rows: eligible, state, period, dimensions, reference: env.reference });
   const current = select();
   const context = {
@@ -359,11 +359,14 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     /* Пины всех оценок (персональные данные) — только страница «Сравнение выборок»; `data: null` — в выгрузке их нет */
     pins,
     requestPins,
-    channelRows: channelRowsOf(env.rows, state.channel),
+    channelRows: channelRowsOf(exportRows, state.channel),
+    /* Оценки и границы дат выгрузки страницы: у VOC 2.1 она своя */
+    exportRows,
+    exportPeriod,
     /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса в оценку»; без фильтров среза, нет листа — [] */
     audience: env.reference?.audience ?? [],
     /* J-?: с какого месяца канал размечен по эмоциям («YYYY-MM» или null) — блок подписывает, если период шире */
-    emotions: { labelledFrom: env.reference?.emotions?.labelled_from?.[state.channel] ?? null },
+    emotions: { labelledFrom: env.reference?.emotions?.[state.weighted ? 'labelled_from_21' : 'labelled_from']?.[state.channel] ?? null },
   };
   return context;
 }
@@ -391,12 +394,14 @@ function withRoleFocusPage(state, page) {
   return { ...state, ...selection, page, filters: withFilter(beforeRoleFocus?.filters ?? {}, 'os', state.filters.os) };
 }
 
+const manifestOf = (source, { exportPeriod }) => ({ ...source.manifest, period: exportPeriod });
+
 /* Боковое меню и шапка страницы: их действия пишут состояние через тот же setState, что и блоки */
 function renderNav(env, context) {
   const { hosts, source } = env;
   const { state, setState } = context;
-  renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
-    lastRatings: lastRatingDates(env.rows), today: localToday(),
+  renderSideNav(hosts.nav, { manifest: manifestOf(source, context), source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
+    lastRatings: lastRatingDates(context.exportRows), today: localToday(),
     page: state.page,
     onNavigate: (page) => openPage(state, setState, page),
     vocVersion: state.vocVersion,
@@ -415,8 +420,12 @@ function openPage(state, setState, page) {
   if (otherPage) globalThis.scrollTo?.({ top: 0 });
 }
 
-/* VOC 2.1 определён только для роли: страница по всем ролям говорит, что на ней VOC 1.0 */
-function plainVocNotice(state) {
+/* VOC 2.1 определён только для роли: страница по всем ролям говорит, что на ней VOC 1.0; страница роли без выгрузки — почему пуста */
+function vocNotice({ state, channelRows }, failed21) {
+  if (state.weighted && ROLE_PAGES[state.page] && !channelRows.length) {
+    return element('span', 'shell-head__compared', bindShortWords(failed21 ? 'Не удалось получить оценки для VOC 2.1 — обновите страницу'
+      : `${NO_EXPORT}: страница появится, когда загрузят выгрузку`));
+  }
   if (state.vocVersion !== VOC_21 || state.weighted || state.page === 'features' || state.page === COMPARE_PAGE) return null;
   return element('span', 'shell-head__compared', bindShortWords('На этой странице VOC 1.0: VOC 2.1 считается только по ролям — на «Главной» и страницах ролей'));
 }
@@ -442,7 +451,7 @@ function renderPageHeader(env, context) {
       marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null,
       compactMarker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__compact-avatar') : null,
       aside: ROLE_PAGES[state.page] ? roleSwitch(state.page, (page) => openPage(state, setState, page)) : null,
-      notice: plainVocNotice(state) },
+      notice: vocNotice(context, env.failed21) },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,
@@ -452,7 +461,7 @@ function renderPageHeader(env, context) {
     period,
     label,
     reference,
-    manifest: source.manifest,
+    manifest: manifestOf(source, context),
     source: source.source,
     dataError: source.dataError,
     rowsInSlice: context.slice.length,
@@ -483,7 +492,7 @@ function localContext(env, { localPeriods, eligible, dimensions }, context, id) 
   const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null, driver: null, step: null }
     : id === PROBLEMS_PERIOD ? { problemsStep: null } : { detailEvent: null };
   const periodControl = {
-    manifestPeriod: env.source.manifest.period,
+    manifestPeriod: context.exportPeriod,
     local: Boolean(local),
     onChange: (next) => setState({ ...latest(), ...selectionReset, local: { ...latest().local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
     onReset: local ? () => setState({ ...latest(), ...selectionReset, local: Object.fromEntries(Object.entries(latest().local).filter(([key]) => key !== id)) }) : null,
@@ -693,9 +702,7 @@ function scrollToTable(target) {
 
 function startDashboard(env) {
   const { source, rows, reference, cards } = env;
-  let verbatim = { status: 'idle', data: null, error: null };
   let failed = false;
-  let verbatimPromise = null;
   /* Отложенный кадр устаревает, если до него прошла новая полная отрисовка: она запланировала свой */
   let generation = 0;
   /* Состояние последней полной отрисовки: его видят обработчики сохранённых блоков */
@@ -703,21 +710,28 @@ function startDashboard(env) {
   env.latest = () => current;
   env.paint = createPainter(env.latest);
 
-  function requestVerbatim() {
-    if (verbatim.status !== 'idle') return verbatimPromise;
-    verbatim = { status: 'loading', data: null, error: null };
-    verbatimPromise ??= Promise.resolve()
-      .then(() => loadVerbatimFile(source))
-      .then((data) => {
-        validateVerbatim(data);
-        verbatim = { status: 'ready', data, error: null };
-      })
-      .catch((error) => {
-        verbatim = { status: 'error', data: null, error: error.message };
-      })
-      .finally(() => renderRest(TEXT_BLOCKS));
-    return verbatimPromise;
-  }
+  /* Тексты у выгрузок свои: один код оценки бывает в обеих, а комментарии к нему — разные */
+  const lazyTexts = (role) => {
+    const texts = { verbatim: { status: 'idle', data: null, error: null }, promise: null };
+    texts.request = () => {
+      if (texts.verbatim.status !== 'idle') return texts.promise;
+      texts.verbatim = { status: 'loading', data: null, error: null };
+      texts.promise ??= Promise.resolve()
+        .then(() => loadVerbatimFile(source, role))
+        .then((data) => {
+          validateVerbatim(data);
+          texts.verbatim = { status: 'ready', data, error: null };
+        })
+        .catch((error) => {
+          texts.verbatim = { status: 'error', data: null, error: error.message };
+        })
+        .finally(() => renderRest(TEXT_BLOCKS));
+      return texts.promise;
+    };
+    return texts;
+  };
+  const plainTexts = lazyTexts('verbatim');
+  const texts21 = env.voc21 ? lazyTexts('verbatim-21') : { verbatim: { status: 'ready', data: { items: {} }, error: null }, request() {} };
 
   let pins = { status: 'idle', data: null, error: null };
   /* `fresh` — приложение дописало файл пинов к открытым данным: имя берётся из нового манифеста */
@@ -776,9 +790,10 @@ function startDashboard(env) {
   };
 
   function render(requested, options) {
-    const resolved = resolveState(requested, { rows, reference, channels: env.channels, fallbackPeriod: env.fallbackPeriod, manifestPeriod: source.manifest.period });
+    const resolved = resolveState(requested, { rows, voc21: env.voc21, reference, channels: env.channels, fallbackPeriod: env.fallbackPeriod, manifestPeriod: source.manifest.period });
     keepUrlComplete(resolved.state);
     if (options.withHeader) current = resolved.state;
+    const { verbatim, request: requestVerbatim } = resolved.state.weighted ? texts21 : plainTexts;
     const context = sliceContext(env, resolved, { setState, verbatim, requestVerbatim, pins, requestPins });
     return paintPage(env, resolved, context, options);
   }
@@ -842,7 +857,7 @@ function main() {
   /* Загрузку обычно уже запустил boot.js */
   /* J-?: режим разработчика решается до первой отрисовки; без ответа среды — обычный режим */
   Promise.all([startLoading(), developerAllowed().catch(() => false)])
-    .then(([{ source, rows, reference }, developer]) => {
+    .then(([{ source, rows, rows21, failed21, reference }, developer]) => {
       setDeveloperAllowed(developer);
       applyFeatureStatus(cards.blocks);
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
@@ -853,7 +868,9 @@ function main() {
       startDashboard({
         hosts, cards, source, rows, reference,
         label: createLabels(reference),
-        channels: channelsOf(rows),
+        failed21,
+        voc21: rows21 && { rows: rows21, fallbackPeriod: defaultPeriod(source.manifest.period_21), manifestPeriod: source.manifest.period_21 },
+        channels: channelsOf(rows21 ? rows.concat(rows21) : rows),
         segments: metricSegments(),
         /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
         fallbackPeriod: defaultPeriod(source.manifest.period),

@@ -49,7 +49,9 @@ from voc_schema import (
     ROLE_COLUMN,
     ROLLOUT_COLUMNS,
     ROLLOUTS_SHEET,
+    SCENARIO_COLUMN,
     SCREEN_COLUMN,
+    VOC21_SUFFIX,
     as_screen,
 )
 
@@ -84,6 +86,23 @@ BLOCKS = [
     ("НИБ", PREVIOUS_PERIOD, "ММБ", 2400, 4.80),
     ("НИБ", PREVIOUS_PERIOD, "СБ", 1567, 4.64),
 ]
+
+# Выгрузка VOC 2.1 — своя: другие объёмы и оценки при тех же каналах, периодах и сегментах (§3.9).
+BLOCKS_21 = [
+    ("АБМ", CURRENT_PERIOD, "ММБ", 5310, 4.91),
+    ("АБМ", CURRENT_PERIOD, "СБ", 3560, 4.88),
+    ("АБМ", CURRENT_PERIOD, "КИБ", 10, 4.80),
+    ("АБМ", PREVIOUS_PERIOD, "ММБ", 5020, 4.84),
+    ("АБМ", PREVIOUS_PERIOD, "СБ", 3390, 4.89),
+    ("АБМ", PREVIOUS_PERIOD, "КИБ", 8, 4.75),
+    ("НИБ", CURRENT_PERIOD, "ММБ", 2270, 4.73),
+    ("НИБ", CURRENT_PERIOD, "СБ", 1490, 4.67),
+    ("НИБ", CURRENT_PERIOD, "КИБ", 15, 4.60),
+    ("НИБ", PREVIOUS_PERIOD, "ММБ", 2190, 4.78),
+    ("НИБ", PREVIOUS_PERIOD, "СБ", 1440, 4.65),
+]
+# В обычной выгрузке сценарий один на канал: по нему импорт отличает её от выгрузки VOC 2.1.
+SHARED_SCENARIOS = {"АБМ": "Использование мобильного приложения", "НИБ": "Использование Интернет-Банка"}
 
 CHANNEL_CODES = {"АБМ": "ABM", "НИБ": "NIB"}
 
@@ -632,11 +651,13 @@ def pick_operations(triggers, weights, collapsing, day, index, rng) -> list[str]
     return [rng.choices(triggers, weights=weights)[0]]
 
 
-def build_ratings(rng) -> dict[str, list[list[object]]]:
+def build_ratings(rng, blocks=BLOCKS, scenario_of=None) -> dict[str, list[list[object]]]:
+    """Строки листов оценок; `scenario_of(канал, триггер)` — сценарий ДКО, без него у канала один общий."""
+    scenario_of = scenario_of or (lambda channel, _trigger: SHARED_SCENARIOS[channel])
     sheets: dict[str, list[list[object]]] = {channel: [] for channel in DICTIONARIES}
     counters = {channel: 0 for channel in DICTIONARIES}
 
-    for channel, period, segment, count, target_voc in BLOCKS:
+    for channel, period, segment, count, target_voc in blocks:
         triggers = [trigger for trigger, *_ in DICTIONARIES[channel]]
         offsets = {t: trend(channel, period, t)[0] for t in triggers}
         weights = [trend(channel, period, t)[1] for t in triggers]
@@ -660,12 +681,19 @@ def build_ratings(rng) -> dict[str, list[list[object]]]:
         for index, (day, ops, mark) in enumerate(zip(days, operations, marks)):
             counters[channel] += 1
             sheets[channel].append(
-                _rating_row(channel, segment, day, mark, ops, index, counters[channel], rng)
+                [*_rating_row(channel, segment, day, mark, ops, index, counters[channel], rng), scenario_of(channel, ops[0])]
             )
 
     for channel in sheets:
         sheets[channel].sort(key=lambda row: (row[1], row[0]))
     return sheets
+
+
+def build_ratings_21() -> dict[str, list[list[object]]]:
+    """Листы «АБМ 2.1» и «НИБ 2.1». Свой rng: общий сдвинул бы оценки обычной выгрузки."""
+    scenarios = {(channel, trigger): scenario for channel, entries in DICTIONARIES.items() for trigger, *_, scenario in entries}
+    sheets = build_ratings(random.Random(SEED + 5), BLOCKS_21, lambda channel, trigger: scenarios[channel, trigger])
+    return {channel + VOC21_SUFFIX: rows for channel, rows in sheets.items()}
 
 
 # Обзвон оценок 1–3 (выдуманные формулировки в форме выгрузки): каждая третья — недозвон, изредка — отказ от ОС
@@ -836,7 +864,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
             sheet.append(row)
 
     for channel, rows in ratings.items():
-        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS, *PIN_FIELDS, SCREEN_COLUMN, PAGE_COLUMN], rows)
+        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS, *PIN_FIELDS, SCREEN_COLUMN, PAGE_COLUMN, SCENARIO_COLUMN], rows)
     for channel, entries in DICTIONARIES.items():
         add_sheet(DICTIONARY_SHEET_PREFIX + channel, [*DICTIONARY_COLUMNS, DICTIONARY_SCENARIO_COLUMNS[0]], entries)
     add_sheet(
@@ -895,7 +923,7 @@ def main() -> None:
     arguments = parser.parse_args()
 
     rng = random.Random(SEED)
-    ratings = build_ratings(rng)
+    ratings = {**build_ratings(rng), **build_ratings_21()}
     write_workbook(arguments.out, ratings)
 
     total = sum(len(rows) for rows in ratings.values())

@@ -130,8 +130,30 @@ test('переключатель VOC 2.1 — в боковом меню режи
   assert.equal(toggleOf({}), undefined);
 });
 
-const resolvedOn = (query) => resolveState(readState(query), { rows: [...rows, rated('2026-05-12', 5, CASHBACK), rated('2026-05-12', 4, PAYMENT, 'Фин.эксперт')], reference, channels: ['НИБ'],
-  fallbackPeriod: null, manifestPeriod: { from: '2026-04-01', to: '2026-05-31', current: '2026-05' } });
+const plainExport = { rows: [...rows, rated('2026-05-12', 5, CASHBACK), rated('2026-05-12', 4, PAYMENT, 'Фин.эксперт')],
+  fallbackPeriod: null, manifestPeriod: { from: '2026-04-01', to: '2026-05-31', current: '2026-05' } };
+const resolvedOn = (query, voc21 = plainExport) => resolveState(readState(query), { ...plainExport, voc21, reference, channels: ['НИБ'] });
+
+test('у VOC 2.1 своя выгрузка: оценки, период и тот же код оценки не смешиваются с VOC 1.0', () => {
+  const own = { rows: [{ ...rows[0], mark: 2, appeal_date: '2026-03-10' }], fallbackPeriod: { preset: 'month', from: '2026-03-01', to: '2026-03-31', complete: true }, manifestPeriod: { from: '2026-03-01', to: '2026-03-31' } };
+  const marks = (query, voc21) => resolvedOn(query, voc21).eligible.filter(({ voc_ccode: code }) => code === rows[0].voc_ccode).map(({ mark }) => mark);
+  assert.deepEqual([marks('?page=role-accountant', own), marks('?page=role-accountant&voc=1.0&from=2026-05-01&to=2026-05-31', own)], [[2], [5]]);
+  const opened = resolvedOn('?page=roles', own);
+  assert.deepEqual([opened.state.from, opened.exportPeriod, opened.exportRows], ['2026-03-01', own.manifestPeriod, own.rows]);
+  assert.equal(resolvedOn('?page=voc&from=2026-05-01&to=2026-05-31', own).exportRows, plainExport.rows);
+});
+
+test('без выгрузки VOC 2.1 оценки VOC 1.0 не подставляются', () => {
+  const query = '?page=role-accountant&from=2026-05-01&to=2026-05-31';
+  assert.deepEqual([resolvedOn(query, null).eligible, resolvedOn(query, null).exportRows], [[], []]);
+  assert.ok(resolvedOn(`${query}&voc=1.0`, null).eligible.length, 'positive control');
+  const tile = draw(digestRole(2), { channelRows: [] });
+  assert.match(tile.textContent, /Нет данных для VOC 2\.1.*Не\sзагружены\sоценки\sдля\sVOC\s2\.1/);
+  assert.equal(draw(digestRole(2), { channelRows: [], state: { vocVersion: '1.0' } }).hidden, true);
+  const card = createBlock({ title: 'VOC' });
+  renderVocChannel(card, { ...roleContext(reference), slice: [], channelRows: [] });
+  assert.match(card.element.textContent, /Не\sзагружены\sоценки/);
+});
 
 test('без выбора «Главная» и страницы ролей считают VOC 2.1, страницы по всем ролям — VOC 1.0', () => {
   const on = (page, query = '') => resolvedOn(`?page=${page}&from=2026-05-01&to=2026-05-31${query}`).state;
@@ -223,4 +245,13 @@ test('влияние VOC 2.1 не строится на горстке оцен�
   const factors = (others) => roleNamed(roles({ rows: [...many(200, 5, PAYMENT), ...many(39, 5, 'Триггер вне справочника'), ...many(others, 1, STATEMENT)] }), 'Бухгалтер').drivers;
   assert.deepEqual(factors(1), []);
   assert.deepEqual(factors(30).map(({ key, others }) => [key, others]), [['Платежи', 30]], 'positive control');
+});
+
+test('месяц, выбранный по датам одной выгрузки, на странице другой — месяц по её датам; свой диапазон не меняется', () => {
+  const own = { ...plainExport, manifestPeriod: { from: '2026-04-01', to: '2026-05-25', current: '2026-05' } };
+  const periodOn = (query) => { const { preset, from, to, complete } = resolvedOn(query, own).period; return { preset, from, to, complete }; };
+  const cut = 'preset=month&from=2026-05-01&to=2026-05-25';
+  assert.deepEqual(periodOn(`?page=voc&${cut}`), { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true });
+  assert.deepEqual(periodOn('?page=roles&preset=month&from=2026-05-01&to=2026-05-31'), { preset: 'month', from: '2026-05-01', to: '2026-05-25', complete: false });
+  assert.equal(periodOn('?page=voc&preset=custom&from=2026-05-01&to=2026-05-25').to, '2026-05-25');
 });
