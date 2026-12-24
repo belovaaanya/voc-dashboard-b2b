@@ -823,7 +823,12 @@ def check_detail_columns(extract: Extract) -> list[str]:
 def check_role_weighted(extract: Extract) -> list[str]:
     """VOC 2.1 плиток ролей собирается целиком: оценки, веса каждого дня, сценарии и свой план в обоих каналах и периодах."""
     problems = []
-    rated = {(r.channel, r.role, period_of(r)) for r in extract.ratings if r.mark is not None}
+    if extract.voc21 is None:
+        return ["нет листов оценок для VOC 2.1"]
+    rated = {(r.channel, r.role, period_of(r)) for r in extract.voc21.ratings if r.mark is not None}
+    unscripted = sum(1 for r in extract.voc21.ratings if not r.scenario or r.scenario not in extract.scenarios.get(r.channel, {}).values())
+    if unscripted:
+        problems.append(f"выгрузка VOC 2.1: оценок без сценария из справочника — {unscripted}")
     fired = {(f.channel, f.role, f.date) for f in extract.firings if f.count > 0}
     for channel in extract.channels:
         scenarios = extract.scenarios.get(channel, {})
@@ -841,7 +846,7 @@ def check_role_weighted(extract: Extract) -> list[str]:
             days = [first.replace(day=number) for number in range(1, last.day + 1)]
             for role in SAMPLE_ROLES:
                 if (channel, role, period) not in rated:
-                    problems.append(f"{channel} {period}: нет оценок роли «{role}»")
+                    problems.append(f"{channel} 2.1 {period}: нет оценок роли «{role}»")
                 empty = [day for day in days if (channel, role, day) not in fired]
                 if empty:
                     problems.append(f"{channel} {period}: у роли «{role}» нет срабатываний за {len(empty)} дн.")

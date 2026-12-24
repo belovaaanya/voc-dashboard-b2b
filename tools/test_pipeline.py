@@ -66,6 +66,7 @@ def copy_of(extract: vs.Extract) -> vs.Extract:
         features=list(extract.features),
         scenarios={channel: dict(mapping) for channel, mapping in extract.scenarios.items()},
         firings=list(extract.firings),
+        voc21=copy_of(extract.voc21) if extract.voc21 else None,
     )
 
 
@@ -464,8 +465,17 @@ def break_detail_ios(extract):
 
 
 def break_role_ratings(extract):
-    """Роль осталась в счётчике, но оценок у неё нет в одном канале."""
-    extract.ratings = [replace(rating, role=None) if (rating.channel, rating.role) == ("НИБ", "Альфа-Босс") else rating for rating in extract.ratings]
+    """Роль осталась в счётчике и в обычной выгрузке, но в выгрузке VOC 2.1 её оценок нет в одном канале."""
+    extract.voc21.ratings = [replace(rating, role=None) if (rating.channel, rating.role) == ("НИБ", "Альфа-Босс") else rating
+                             for rating in extract.voc21.ratings]
+
+
+def break_role_export(extract):
+    extract.voc21 = None
+
+
+def break_role_shared_scenario(extract):
+    extract.voc21.ratings = [replace(extract.voc21.ratings[0], scenario="Использование мобильного приложения"), *extract.voc21.ratings[1:]]
 
 
 def break_role_firings(extract):
@@ -552,6 +562,8 @@ CASES = [
     ("event-sample", break_event_sample_incident),
     ("event-sample", break_event_sample_all_channels),
     ("role-weighted", break_role_ratings),
+    ("role-weighted", break_role_export),
+    ("role-weighted", break_role_shared_scenario),
     ("role-weighted", break_role_firings),
     ("role-weighted", break_role_scenario),
     ("role-weighted", break_role_scenario_products),
@@ -887,7 +899,7 @@ def section_converter(sample: Path, workspace: Path, run: Run) -> None:
         "verbatim несёт экспертизу и признаки детализации (D-05, D-17)",
     )
     run.expect(
-        isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference", "pins", "firings"},
+        isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference", "pins", "firings", "ratings-21", "verbatim-21"},
         "files — массив, файл ищется по role (D-38)",
     )
     pins = json.loads((out / by_role["pins"]["name"]).read_text())["items"]
