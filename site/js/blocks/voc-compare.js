@@ -20,7 +20,7 @@ import { gapScale } from '../core/rollout.js';
 import { roundImpact, roundVoc } from '../core/round.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { compareCategoryInfluence, compareRoles, compareTriggers } from '../core/voc-compare.js';
-import { ALL_ROLES } from '../core/voc-weighted.js';
+import { ALL_ROLES, FAILED_EXPORT, NO_EXPORT } from '../core/voc-weighted.js';
 import { element, withFullLabel } from '../ui/dom.js';
 
 const VERSIONS = { left: 'VOC 1.0', right: 'VOC 2.1' };
@@ -39,21 +39,23 @@ const drawnParts = new Map();
 
 const computed = recentCache(16);
 const cached = (context, key, compute) => computed(context.rows, JSON.stringify([key, context.period.from, context.period.to]), () => (
-  { reference: context.reference, result: compute() }), (saved) => saved.reference === context.reference).result;
+  { reference: context.reference, rows21: context.rows21, result: compute() }),
+(saved) => saved.reference === context.reference && saved.rows21 === context.rows21).result;
 
 const compareRolesCached = (context, channel) => cached(context, ['roles', channel], () => (
-  compareRoles({ rows: context.rows, reference: context.reference, channel, period: context.period })));
+  compareRoles({ rows: context.rows, rows21: context.rows21, reference: context.reference, channel, period: context.period })));
 
 const firingsText = (count) => `${formatCount(count)} ${plural(count, FIRINGS)}`;
-/* Без этой строки потеря оценок в VOC 2.1 выглядела бы действием весов */
-function weightedNote({ firings, uncounted }) {
-  const notes = [gapNote(firingsText(firings))];
+const missingText = (missing, { failed21 }) => (missing === NO_EXPORT && failed21 ? FAILED_EXPORT : missing);
+/* Без последней строки потеря оценок в VOC 2.1 выглядела бы действием весов */
+function weightedNote({ ratings21, firings, uncounted }) {
+  const notes = [gapNote(formatRatings(ratings21)), gapNote(firingsText(firings))];
   if (uncounted) notes.push(gapNote(`без ${formatCount(uncounted)} ${plural(uncounted, RATINGS_WITHOUT)}`));
   return notes;
 }
 const legend = () => legendList([legendItem(VERSIONS.left, 'quiet', 'ring'), legendItem(VERSIONS.right, 'quiet', 'dot')]);
 /* Мало оценок — влияние видно, но на нём рано строить вывод (D-25) */
-function ratingsNote({ ratings, voc }) {
+function ratingsNote(ratings, voc) {
   const note = gapNote(ratings ? `${formatRatings(ratings)}, VOC ${formatVoc(voc)}` : 'Нет оценок', { wrap: true });
   if (ratings && ratings < MINIMUM_RATINGS) note.append(fewRatingsMark());
   return note;
@@ -82,16 +84,16 @@ const scaleOf = (pairs, limits) => {
   return points.some(({ inside, outside }) => inside.value !== null || outside.value !== null) ? gapScale(points, limits) : null;
 };
 
-function versionRow(item, name, nested, scale) {
+function versionRow(item, name, nested, scale, context) {
   return { name, nested, cells: versionCells({ left: item.voc10, right: item.voc21, leftNote: formatRatings(item.ratings),
-    rightNote: item.ratings ? (item.missing ? gapNote(item.missing, { wrap: true }) : weightedNote(item)) : null, scale }, VOC_VIEW) };
+    rightNote: item.missing ? gapNote(missingText(item.missing, context), { wrap: true }) : weightedNote(item), scale }, VOC_VIEW) };
 }
 
 export function renderCompareRoles(block, context) {
-  const { rows, label } = context;
+  const { rows, rows21, label } = context;
   block.setTitle('Каналы и роли');
-  const channels = cached(context, 'channels', () => channelsOf(rows)).map((channel) => compareRolesCached(context, channel))
-    .filter(({ total }) => total.ratings);
+  const channels = cached(context, 'channels', () => channelsOf(rows.concat(rows21 ?? []))).map((channel) => compareRolesCached(context, channel))
+    .filter(({ total }) => total.ratings || total.ratings21);
   if (!channels.length) {
     block.setHead();
     block.setState(EMPTY, NO_RATINGS);
@@ -101,14 +103,14 @@ export function renderCompareRoles(block, context) {
   const scale = scaleOf(channels.flatMap(({ total, roles }) => [total, ...roles]).map(({ voc10, voc21 }) => [voc10, voc21]), VOC_LIMITS);
   const body = element('div', 'voc-compare');
   body.append(
-    caption('VOC 1.0 — средняя всех оценок. VOC 2.1 — средняя по сценариям: чем чаще сценарий срабатывает, тем больше его вес. Обе версии — с кэшбеком. В VOC 2.1 нет оценок без сценария и оценок сценария, который ни разу не сработал: их число — под VOC 2.1.'),
+    caption('VOC 1.0 — средняя всех оценок. VOC 2.1 — средняя по сценариям: чем чаще сценарий срабатывает, тем больше его вес. Оценки у версий разные: у VOC 2.1 своя выгрузка. Обе версии — с кэшбеком. Оценки без сценария и со сценарием, который ни разу не сработал, в VOC 2.1 не входят: их число — под VOC 2.1.'),
     gapTable({
       caption: 'VOC 1.0 и VOC 2.1 каналов и ролей',
       head: ['Канал и роль', VERSIONS.left, null, VERSIONS.right, 'Разница'],
       scale: { scale, format: formatVoc },
       rows: channels.flatMap(({ channel, total, roles }) => [
-        versionRow(total, withFullLabel(element('span', 'voc-compare__channel', channel), label('channel', channel)), false, scale),
-        ...roles.map((item) => versionRow(item, item.role ?? NO_ROLE, true, scale)),
+        versionRow(total, withFullLabel(element('span', 'voc-compare__channel', channel), label('channel', channel)), false, scale, context),
+        ...roles.map((item) => versionRow(item, item.role ?? NO_ROLE, true, scale, context)),
       ]),
     }),
     caption('VOC 2.1 канала — расчёт для сверки: утверждённая формула есть только для роли.'),
@@ -120,7 +122,7 @@ const PARTS = {
   triggers: {
     title: 'Триггеры', dimension: 'trigger', first: 'Триггер', compute: compareTriggers,
     note: 'Влияние — на сколько триггер поднимает или опускает VOC. В VOC 1.0 оно зависит от доли оценок, в VOC 2.1 — от доли срабатываний, вошедших в расчёт. Первыми — триггеры, где версии расходятся сильнее.',
-    leftNote: ({ share10 }) => `${formatShare(share10 * 100)} оценок`,
+    leftNote: ({ share10 }) => `${formatShare((share10 ?? 0) * 100)} оценок`,
     /* Триггер без сценария или со сценарием без оценок: срабатывания есть, а веса в VOC 2.1 нет */
     rightNote: ({ share21, firings }) => {
       if (share21 === null) return null;
@@ -130,23 +132,30 @@ const PARTS = {
   categories: {
     title: 'Категории негатива', dimension: 'category', first: 'Категория негатива', compute: compareCategoryInfluence,
     note: 'Влияние — на сколько жалобы категории опускают VOC. Под числом — доля жалоб категории: в VOC 1.0 от всех оценок, в VOC 2.1 с учётом веса сценариев. Первыми — категории, где версии расходятся сильнее.',
-    leftNote: ({ share10 }) => formatShare(share10 * 100),
+    leftNote: ({ share10 }) => formatShare((share10 ?? 0) * 100),
     rightNote: ({ share21 }) => (share21 === null ? null : formatShare(share21 * 100)),
   },
 };
 
 /* Роли канала за период — те же, что в «Каналах и ролях»: у прочих разница версий бывает больше, чем у главных */
-const rolesOf = ({ rows, reference, period, state: { channel } }) => [ALL_ROLES, ...compareRolesCached({ rows, reference, period }, channel)
+const rolesOf = (context) => [ALL_ROLES, ...compareRolesCached(context, context.state.channel)
   .roles.map(({ role }) => role).filter(Boolean)];
+
+/* Подпись стороны VOC 2.1 — по её выгрузке; без неё причина стоит над таблицей */
+function rightNotes(part, item, { ratings21 }) {
+  if (!ratings21) return null;
+  const share = part.rightNote(item);
+  return [ratingsNote(item.ratings21, item.level21), ...(share === null ? [] : [typeof share === 'string' ? gapNote(share) : share])];
+}
 
 function drawPart(id, block, context) {
   const part = PARTS[id];
-  const { rows, reference, period, label, state: { channel } } = context;
+  const { rows, rows21, reference, period, label, state: { channel } } = context;
   drawnParts.set(id, { block, context });
   const redraw = () => drawPart(id, block, context);
   const roles = rolesOf(context);
   const role = roles.includes(selectedRole) ? selectedRole : ALL_ROLES;
-  const data = cached(context, [id, channel, role], () => part.compute({ rows, reference, channel, role, period }));
+  const data = cached(context, [id, channel, role], () => part.compute({ rows, rows21, reference, channel, role, period }));
   block.setTitle(`${part.title} · ${channel}`);
   block.setHead({ controls: [legend()] });
   const body = element('div', 'voc-compare');
@@ -161,8 +170,9 @@ function drawPart(id, block, context) {
       for (const [key, drawn] of drawnParts) if (drawn.block.element.isConnected) drawPart(key, drawn.block, drawn.context);
     },
   }));
-  if (!data.ratings || !data.items.length) {
-    body.append(statusPanel('voc-compare__empty', data.ratings ? { title: 'За период нет жалоб с категорией негатива', look: 'quiet' } : { ...NO_RATINGS, look: 'quiet' }));
+  const rated = data.ratings || data.ratings21;
+  if (!rated || !data.items.length) {
+    body.append(statusPanel('voc-compare__empty', rated ? { title: 'За период нет жалоб с категорией негатива', look: 'quiet' } : { ...NO_RATINGS, look: 'quiet' }));
     block.setContent(body);
     return;
   }
@@ -180,18 +190,19 @@ function drawPart(id, block, context) {
     onMore: () => page(shownRows[id] + PAGE_ROWS), onCollapse: () => page(PAGE_ROWS),
   }));
   body.append(caption(part.note));
-  if (data.missing) body.append(caption(`Нет данных для VOC 2.1. ${data.missing}.`));
+  if (data.missing) body.append(caption(`Нет данных для VOC 2.1. ${missingText(data.missing, context)}.`));
   body.append(gapTable({
     caption: `${part.title}: влияние на VOC 1.0 и VOC 2.1`,
     head: [part.first, VERSIONS.left, null, VERSIONS.right, 'Разница'],
     scale: { scale, format: formatImpact },
     rows: shown.map((item) => ({
-      name: [label(part.dimension, item.key), ratingsNote(item)],
-      cells: versionCells({ left: item.influence10, right: item.influence21, leftNote: part.leftNote(item),
-        rightNote: part.rightNote(item), scale }, INFLUENCE_VIEW),
+      name: label(part.dimension, item.key),
+      cells: versionCells({ left: item.influence10, right: item.influence21,
+        leftNote: [ratingsNote(item.ratings, item.voc), gapNote(part.leftNote(item))],
+        rightNote: rightNotes(part, item, data), scale }, INFLUENCE_VIEW),
     })),
   }));
-  if (shown.some(({ ratings }) => ratings && ratings < MINIMUM_RATINGS)) body.append(caption(`* ${FEW_RATINGS_NOTE}`));
+  if (shown.some(({ ratings, ratings21 }) => [ratings, ratings21].some((count) => count && count < MINIMUM_RATINGS))) body.append(caption(`* ${FEW_RATINGS_NOTE}`));
   body.append(paging);
   block.setContent(body);
 }

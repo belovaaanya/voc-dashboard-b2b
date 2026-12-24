@@ -10,6 +10,7 @@ export const VOC_21 = '2.1';
 export const VOC_10 = '1.0';
 
 export const NO_EXPORT = 'Не загружены оценки для VOC 2.1';
+export const FAILED_EXPORT = 'Не удалось получить оценки для VOC 2.1';
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
 /* Канал целиком — только для сверки версий (core/voc-compare.js): утверждённой формулы VOC 2.1 для канала нет */
 export const ALL_ROLES = '*';

@@ -98,7 +98,7 @@ export function resolveState(asked, { voc21 = null, reference, channels, ...plai
   const focusPeriods = localPeriods[SHARED_PERIOD] ? [localPeriods[SHARED_PERIOD]] : [];
   const channel = pageChannel(requested.page, channels)
     ?? (requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null);
-  /* Сверка версий — по одним оценкам: VOC 2.1 кэшбек не исключает, поэтому и VOC 1.0 здесь с ним */
+  /* Сверка версий: VOC 2.1 кэшбек не исключает, поэтому и VOC 1.0 здесь с ним */
   const allRoles = requested.page === COMPARE_PAGE ? rows : dashboardRows(rows, requested, reference);
   const exported = channelDimensions(allRoles, channel, reference);
   const dimensions = requested.page === 'rollout' ? withRoleChoices(exported) : exported;

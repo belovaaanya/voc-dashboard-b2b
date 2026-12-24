@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_ROLE_FIRINGS, compareCategoryInfluence, compareRoles, compareTriggers } from '../site/js/core/voc-compare.js';
-import { ALL_ROLES, weightedVoc } from '../site/js/core/voc-weighted.js';
+import { NO_RATINGS_21, NO_ROLE_FIRINGS, compareCategoryInfluence, compareRoles, compareTriggers } from '../site/js/core/voc-compare.js';
+import { ALL_ROLES, NO_EXPORT, weightedVoc } from '../site/js/core/voc-weighted.js';
 import { rating } from './helpers/ratings.js';
 
 const OWNER = 'Предприниматель';
@@ -24,7 +24,8 @@ const rows = [
   rated(2, ['Вход'], { role: BOSS }), rated(4, ['Вход'], { role: null }),
   rated(1, ['Вход'], { appeal_date: '2026-06-01' }), rated(1, ['Вход'], { channel: 'НИБ' }),
 ];
-const slice = (role = OWNER) => ({ rows, reference, channel: 'АБМ', role, period: MAY });
+/* Там, где выгрузки не различаются, обе стороны считают по `rows` */
+const slice = (role = OWNER) => ({ rows, rows21: rows, reference, channel: 'АБМ', role, period: MAY });
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual} вместо ${expected}`);
 
 test('канал и роли: VOC 1.0 — среднее оценок, VOC 2.1 — по срабатываниям; роль без оценок остаётся строкой', () => {
@@ -44,27 +45,57 @@ test('канал и роли: VOC 1.0 — среднее оценок, VOC 2.1 �
   near(total.voc21, (1000 * (15 / 5) + 200 * (11 / 3) + 100 * 3) / 1300, 'VOC 2.1 канала');
 });
 
+test('у версий свои выгрузки: каждая сторона считает по своей, коды оценок не смешиваются', () => {
+  const rows21 = [rated(1, ['Вход']), rated(1, ['Платёж'], { dko_category: 'Тариф' }), rated(3, ['Вход'], { role: 'ЛПР' })];
+  const own = { ...slice(), rows21 };
+  const { roles } = compareRoles(own);
+  const [owner, boss] = roles;
+  near(owner.voc10, 25 / 7, 'VOC 1.0 — по обычной выгрузке');
+  assert.deepEqual([owner.voc21, owner.ratings, owner.ratings21, owner.firings], [1, 7, 2, 800]);
+  assert.deepEqual([boss.voc10, boss.voc21, boss.missing], [2, null, NO_RATINGS_21], 'оценки VOC 1.0 не подставлены');
+  const decider = roles.find(({ role }) => role === 'ЛПР');
+  assert.deepEqual([decider.voc10, decider.ratings, decider.ratings21], [null, 0, 1], 'роль только из выгрузки VOC 2.1 — тоже строка');
+
+  const entry = compareTriggers(own).items.find(({ key }) => key === 'Вход');
+  assert.deepEqual([entry.ratings, entry.ratings21, entry.level21], [3, 1, 1]);
+  const tariff = compareCategoryInfluence(own).items.find(({ key }) => key === 'Тариф');
+  assert.deepEqual([tariff.ratings, tariff.influence10, tariff.ratings21], [0, 0, 1]);
+});
+
+test('без выгрузки VOC 2.1 её сторона пуста с причиной, VOC 1.0 на месте', () => {
+  const missing = { ...slice(), rows21: null };
+  const { total, roles } = compareRoles(missing);
+  for (const item of [total, ...roles]) assert.deepEqual([item.voc21, item.gap, item.missing], [null, null, NO_EXPORT]);
+  near(total.voc10, 31 / 9, 'VOC 1.0 канала');
+  const triggers = compareTriggers(missing);
+  assert.equal(triggers.missing, NO_EXPORT);
+  assert.ok(triggers.items.length && triggers.items.every(({ influence10, influence21 }) => influence10 !== null && influence21 === null));
+});
+
 /* Независимый пересчёт: VOC без элемента целиком через weightedVoc */
 const measured = (ratings, own, role) => weightedVoc({ ratings, reference, firings: own, period: MAY, channel: 'АБМ', role });
 
 for (const role of [OWNER, ALL_ROLES]) {
   test(`влияние триггеров и категорий совпадает с пересчётом без них: ${role}`, () => {
+    const rows21 = [...rows.slice(1), rated(4, ['Платёж']), rated(1, ['Вход'], { dko_category: 'Сбой' })];
+    const own = { ...slice(role), rows21 };
     const base = measured(rows, firings, role);
-    const triggers = compareTriggers(slice(role)).items;
+    const base21 = measured(rows21, firings, role);
+    const triggers = compareTriggers(own).items;
     assert.deepEqual(triggers.map(({ key }) => key).sort(), ['Вход', 'Выписка Excel', 'Выписка PDF', 'Платёж']);
     for (const { key, influence10, influence21, gap } of triggers) {
-      const rest = measured(rows.filter((row) => !row.operations.includes(key)), firings.filter(({ trigger }) => trigger !== key), role);
+      const [rest, rest21] = [rows, rows21].map((list) => measured(list.filter((row) => !row.operations.includes(key)), firings.filter(({ trigger }) => trigger !== key), role));
       near(influence10, base.ratingsVoc - rest.ratingsVoc, `${key}, VOC 1.0`);
-      near(influence21, base.voc - rest.voc, `${key}, VOC 2.1`);
+      near(influence21, base21.voc - rest21.voc, `${key}, VOC 2.1`);
       near(gap, influence21 - influence10, key);
     }
     const complaint = (row, key) => row.mark < 5 && row.dko_category === key;
-    const categories = compareCategoryInfluence(slice(role)).items;
+    const categories = compareCategoryInfluence(own).items;
     assert.deepEqual(categories.map(({ key, ratings }) => [key, ratings]).sort(), [['Сбой', 2], ['Сервис', 1]], 'пятёрка с категорией — не жалоба');
     for (const { key, influence10, influence21 } of categories) {
-      const rest = measured(rows.filter((row) => !complaint(row, key)), firings, role);
+      const [rest, rest21] = [rows, rows21].map((list) => measured(list.filter((row) => !complaint(row, key)), firings, role));
       near(influence10, base.ratingsVoc - rest.ratingsVoc, `${key}, VOC 1.0`);
-      near(influence21, base.voc - rest.voc, `${key}, VOC 2.1`);
+      near(influence21, base21.voc - rest21.voc, `${key}, VOC 2.1`);
     }
   });
 }
@@ -92,6 +123,7 @@ test('нет срабатываний — VOC 2.1 пуст с причиной, 
 
 test('триггер со срабатываниями без оценок: на VOC 1.0 не влияет, на VOC 2.1 — весом своего сценария', () => {
   const withSilent = { ...slice(), rows: rows.filter((row) => !row.operations.includes('Выписка Excel')) };
+  withSilent.rows21 = withSilent.rows;
   const silent = compareTriggers(withSilent).items.find(({ key }) => key === 'Выписка Excel');
   assert.deepEqual([silent.ratings, silent.voc, silent.influence10], [0, null, 0]);
   assert.ok(silent.influence21 !== 0);
@@ -105,7 +137,7 @@ const { renderCompareCategories, renderCompareRoles, renderCompareTriggers } = a
 const { resolveState } = await import('../site/js/state/resolve-state.js');
 const { setDeveloperAllowed } = await import('../site/js/state/developer-mode.js');
 
-const contextOf = (overrides = {}) => ({ rows, reference, period: MAY, label: (_dimension, value) => value, state: { channel: 'АБМ' }, ...overrides });
+const contextOf = (overrides = {}) => ({ rows, rows21: overrides.rows ?? rows, reference, period: MAY, label: (_dimension, value) => value, state: { channel: 'АБМ' }, ...overrides });
 const card = (id) => {
   const block = createBlock({ id, title: id });
   document.body.append(block.element);
@@ -123,6 +155,14 @@ test('страница: слева VOC 1.0, справа VOC 2.1, разница
   assert.match(owner.querySelector('.delta').textContent, /падение 0,44, VOC 2\.1 по сравнению с VOC 1\.0/);
   assert.equal(accountant.querySelectorAll('.value-empty').length, 3, 'роль без оценок — прочерки');
   assert.match(block.element.textContent, /расчёт для сверки: утверждённая формула есть только для роли/);
+});
+
+test('страница без выгрузки VOC 2.1 называет причину: не загружена или не получена', () => {
+  const block = card('compare-triggers');
+  renderCompareTriggers(block, contextOf({ rows21: null }));
+  assert.match(block.element.textContent.replace(/\s/g, ' '), /Нет данных для VOC 2\.1\. Не загружены оценки для VOC 2\.1\./);
+  renderCompareTriggers(block, contextOf({ rows21: null, failed21: true }));
+  assert.match(block.element.textContent.replace(/\s/g, ' '), /Не удалось получить оценки для VOC 2\.1\./);
 });
 
 test('роль выбирают один раз: меняются и триггеры, и категории', () => {
@@ -155,7 +195,8 @@ test('страница только у разработчика; кэшбек в
 });
 
 test('оценки вне VOC 2.1 и триггер без веса названы, а не выданы за действие весов', () => {
-  const extra = { rows: [...rows, rated(2, ['Триггер без сценария'])], reference: { ...reference, firings: [...firings, fired('Триггер без сценария', 500)] } };
+  const extraRows = [...rows, rated(2, ['Триггер без сценария'])];
+  const extra = { rows: extraRows, rows21: extraRows, reference: { ...reference, firings: [...firings, fired('Триггер без сценария', 500)] } };
   const [owner] = compareRoles({ ...slice(), ...extra }).roles;
   assert.deepEqual([owner.uncounted, owner.firings], [1, 1000]);
   const { items } = compareTriggers({ ...slice(), ...extra });

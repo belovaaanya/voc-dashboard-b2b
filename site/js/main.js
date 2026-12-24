@@ -38,7 +38,7 @@ import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
 import { syncSnow } from './shell/snow.js';
 import { lastRatingDates, localToday } from './core/freshness.js';
 import { tag } from './components/tag.js';
-import { NO_EXPORT, VOC_21, weightedMeasure } from './core/voc-weighted.js';
+import { FAILED_EXPORT, NO_EXPORT, VOC_21, weightedMeasure } from './core/voc-weighted.js';
 import { bindShortWords } from './core/format.js';
 import { element } from './ui/dom.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
@@ -363,6 +363,9 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions, expo
     /* Оценки и границы дат выгрузки страницы: у VOC 2.1 она своя */
     exportRows,
     exportPeriod,
+    /* Оценки выгрузки VOC 2.1 на любой странице — для сверки версий; null — не загружена (`failed21` — не получена) */
+    rows21: env.voc21?.rows ?? null,
+    failed21: env.failed21,
     /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса в оценку»; без фильтров среза, нет листа — [] */
     audience: env.reference?.audience ?? [],
     /* J-?: с какого месяца канал размечен по эмоциям («YYYY-MM» или null) — блок подписывает, если период шире */
@@ -423,7 +426,7 @@ function openPage(state, setState, page) {
 /* VOC 2.1 определён только для роли: страница по всем ролям говорит, что на ней VOC 1.0; страница роли без выгрузки — почему пуста */
 function vocNotice({ state, channelRows }, failed21) {
   if (state.weighted && ROLE_PAGES[state.page] && !channelRows.length) {
-    return element('span', 'shell-head__compared', bindShortWords(failed21 ? 'Не удалось получить оценки для VOC 2.1 — обновите страницу'
+    return element('span', 'shell-head__compared', bindShortWords(failed21 ? `${FAILED_EXPORT} — обновите страницу`
       : `${NO_EXPORT}: страница появится, когда загрузят выгрузку`));
   }
   if (state.vocVersion !== VOC_21 || state.weighted || state.page === 'features' || state.page === COMPARE_PAGE) return null;
