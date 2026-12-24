@@ -70,12 +70,16 @@ export function periodForPreset(preset, manifestPeriod) {
   return resolvePreset(preset, manifestPeriod.to);
 }
 
-export function periodFromState(state, fallbackPeriod, manifestPeriod) {
+/** `otherExports` — границы дат других выгрузок: пресет, выбранный по ним, пересчитывается по `manifestPeriod`. */
+export function periodFromState(state, fallbackPeriod, manifestPeriod, otherExports = []) {
   if (!state.from || !state.to) return fallbackPeriod;
 
   if (PERIOD_PRESETS.some(({ value }) => value === state.preset)) {
-    const presetPeriod = periodForPreset(state.preset, manifestPeriod);
-    if (presetPeriod.from === state.from && presetPeriod.to === state.to) return presetPeriod;
+    const chosen = [manifestPeriod, ...otherExports].some((bounds) => {
+      const { from, to } = periodForPreset(state.preset, bounds);
+      return from === state.from && to === state.to;
+    });
+    if (chosen) return periodForPreset(state.preset, manifestPeriod);
   }
 
   return customPeriod(state.from, state.to);

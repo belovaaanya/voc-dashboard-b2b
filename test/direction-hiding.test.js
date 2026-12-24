@@ -19,7 +19,7 @@ const rows = [
 /* Нормализация фильтров — настоящая resolveState, без bootstrap/fetch пользовательских файлов */
 function normalizeRequestedFilters(requested) {
   const manifestPeriod = { from: '2026-05-01', to: '2026-05-31' };
-  return resolveState({ channel: 'АБМ', ...requested }, { rows, reference, channels: ['АБМ'], fallbackPeriod: period, manifestPeriod }).state.filters;
+  return resolveState({ channel: 'АБМ', ...requested }, { rows, voc21: { rows, fallbackPeriod: period, manifestPeriod }, reference, channels: ['АБМ'], fallbackPeriod: period, manifestPeriod }).state.filters;
 }
 
 test('J-26 old global cp URL is normalized away while visible filters survive', () => {
@@ -50,7 +50,7 @@ test('старая ссылка с фильтром продуктов откр�
   const productReference = { operations: { АБМ: { A: { product: 'P1' }, B: { product: 'P2' } } } };
   const requested = readState('?channel=АБМ&product=P1&segment=S');
   assert.deepEqual(requested.filters.product, ['P1'], 'positive control: параметр читается из адреса');
-  const filters = resolveState({ channel: 'АБМ', ...requested }, { rows, reference: productReference, channels: ['АБМ'], fallbackPeriod: period,
+  const filters = resolveState({ channel: 'АБМ', ...requested }, { rows, voc21: { rows, fallbackPeriod: period, manifestPeriod: period }, reference: productReference, channels: ['АБМ'], fallbackPeriod: period,
     manifestPeriod: { from: '2026-05-01', to: '2026-05-31' } }).state.filters;
   assert.equal(filters.product, undefined, 'фильтр продукта снят');
   assert.deepEqual(filters.segment, ['S'], 'видимые фильтры сохранены');

@@ -426,6 +426,8 @@ class PartialImportTest(unittest.TestCase):
             ("лист «plan»: нужны колонки ['a', 'b']", "должны быть: a, b"),
             ("лист 'labels', строка 5: неизвестное измерение 'секрет'. Известные: x", "строка 5"),
             ("в выгрузке нет ни одного листа оценок", "Нет файлов с оценками"),
+            ("лист «НИБ 2.1»: нет сценариев ДКО для VOC 2.1", "назовите файл «НИБ.csv»"),
+            ("лист «НИБ»: сценарии ДКО от VOC 2.1", "Назовите его «НИБ 2.1.csv»"),
             ("no-filled-ratings: в выгрузке нет заполненных оценок", "ни одной заполненной оценки"),
             ("duplicate-fact-conflict: повтор", "Один код оценки"),
             ("incidents:1: event-missing-column", "не хватает колонок"),
@@ -450,6 +452,131 @@ class PartialImportTest(unittest.TestCase):
         self.assertCountEqual(result["rejected_files"], ["rollouts.csv", "НИБ.csv"])
         self.assertIn("АБМ", self.names())
         self.assertIn("загрузите их вместе", result["rejected"][-1]["hint"])
+
+
+SHARED = {"АБМ": "Использование мобильного приложения (АБМ)", "НИБ": "Использование Интернет-Банка (НИБ)"}
+
+
+def scenario_rows(*rows, channel="АБМ"):
+    """Лист оценок с колонкой сценария: (код, оценка, сценарий[, дата])."""
+    header = ";".join([*vs.RATING_COLUMNS, "dialogschemename"])
+    body = [f"{code};{day};;{channel};СБ;Операция;{mark};текст {scenario};;ФО;Тип;П;;;and;1;{scenario}"
+            for code, mark, scenario, day in (row + ("2026-11-01",) * (4 - len(row)) for row in rows)]
+    return ("\n".join([header, *body]) + "\n").encode("utf-8")
+
+
+class Voc21ExportTest(unittest.TestCase):
+    """Выгрузка VOC 2.1 — свои листы «АБМ 2.1» и «НИБ 2.1»: оценки двух версий не смешиваются (data-model §3.9)."""
+
+    setUp = PartialImportTest.setUp
+    load = PartialImportTest.load
+    names = PartialImportTest.names
+    stored = PartialImportTest.stored
+
+    def base(self):
+        return ("Справочник АБМ.csv", DICTIONARY), ("АБМ.csv", scenario_rows(("a", 5, SHARED["АБМ"]), ("b", 4, SHARED["АБМ"], "2026-12-05")))
+
+    def marks(self):
+        payload = site_payload(self.store.data_dir)
+        return [{row["voc_ccode"]: row["mark"] for row in payload.get(role, [])} for role in ("ratings", "ratings-21")]
+
+    def refused(self, name, body):
+        """Плохой файл не попадает в данные; возвращает подсказку."""
+        before = self.marks()
+        with self.assertRaises(ImportFailed) as failure:
+            self.load((name, body))
+        self.assertEqual(self.marks(), before)
+        return failure.exception.errors[0]["hint"]
+
+    def test_same_code_lives_in_both_exports_with_its_own_mark(self):
+        result = self.load(*self.base(), ("АБМ 2.1.csv", scenario_rows(("a", 1, "Платежи"), ("c", 2, "Вход"))))
+        self.assertEqual(result["rejected"], [])
+        self.assertEqual(self.marks(), [{"a": 5, "b": 4}, {"a": 1, "c": 2}])
+        payload = site_payload(self.store.data_dir)
+        self.assertEqual({row["channel"] for row in payload["ratings-21"]}, {"АБМ"})
+        self.assertEqual(payload["verbatim-21"]["items"]["a"]["client_comment"], "текст Платежи")
+        self.assertIn(SHARED["АБМ"], payload["verbatim"]["items"]["a"]["client_comment"])
+        manifest = json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["period"]["current"], manifest["period_21"]["current"]), ("2026-12", "2026-11"))
+
+    def test_without_the_export_nothing_is_written_for_it(self):
+        self.load(*self.base(), ("АБМ 2.1.csv", scenario_rows(("a", 1, "Платежи"))))
+        self.assertTrue(list(self.store.data_dir.glob("ratings-21.*")), "positive control")
+        self.store.remove_sheet("АБМ 2.1")
+        self.assertNotIn("period_21", json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8")))
+        self.assertEqual(list(self.store.data_dir.glob("*-21.*")), [])
+
+    def test_months_accumulate_inside_their_export(self):
+        self.load(*self.base(), ("АБМ 2.1__2026-11.csv", scenario_rows(("a", 1, "Платежи"))))
+        self.load(("АБМ 2.1__2026-12.csv", scenario_rows(("a", 3, "Платежи", "2026-12-01"), ("d", 2, "Вход", "2026-12-01"))))
+        self.assertEqual(self.marks(), [{"a": 5, "b": 4}, {"a": 3, "d": 2}])
+
+    def test_nib_reads_channel_from_sheet(self):
+        self.load(("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", scenario_rows(("n", 5, SHARED["НИБ"]), channel="Веб")),
+                  ("НИБ 2.1.csv", scenario_rows(("n", 2, "Выписка"), channel="Веб")))
+        self.assertEqual({row["channel"] for row in site_payload(self.store.data_dir)["ratings-21"]}, {"НИБ"})
+
+    def test_swapped_files_are_refused(self):
+        self.load(*self.base())
+        self.assertIn("не похож на выгрузку для VOC 2.1", self.refused("АБМ 2.1.csv", scenario_rows(("c", 5, SHARED["АБМ"]))))
+        self.assertIn("не похож на выгрузку для VOC 2.1", self.refused("АБМ 2.1.csv", fragment_rows(("c", 5, "x", "П"))))
+        self.assertIn("Назовите его «АБМ 2.1.csv»", self.refused("АБМ.csv", scenario_rows(("c", 5, "Платежи"))))
+        self.assertEqual(self.load(("АБМ.csv", fragment_rows(("d", 5, "x", "П"))))["rejected"], [], "без колонки сценария — обычные оценки")
+
+    def test_other_spelling_of_the_version_gets_rename_hint(self):
+        self.load(*self.base())
+        body = scenario_rows(("c", 5, "Платежи"))
+        for name, expected in (("АБМ__2.1.csv", "АБМ 2.1.csv"), ("АБМ_2.1.csv", "АБМ 2.1.csv"), ("АБМ2,1.csv", "АБМ 2.1.csv"),
+                               ("абм voc 2.1.csv", "АБМ 2.1.csv"), ("АБМ__2.1__2026-11.csv", "АБМ 2.1__2026-11.csv"),
+                               ("АБМ 2.1 ноябрь.csv", "АБМ 2.1__ноябрь.csv")):
+            with self.subTest(name=name):
+                self.assertIn(f"переименуйте в «{expected}»", self.refused(name, body))
+        for name in ("АБМ (2.1).csv", "АБМ v2.1.csv", "АБМ__voc 2.1.csv"):
+            with self.subTest(name=name):
+                self.assertIn("переименуйте в «АБМ 2.1.csv»", self.refused(name, body))
+        self.assertIn("«АБМ__2.1.2026.csv»", self.refused("АБМ 2.1.2026.csv", body), "дата — не версия")
+        for name in ("АБМ__2.1 ноября.csv", "АБМ__2.1-15.1.csv"):
+            with self.subTest(name=name):
+                self.assertEqual(self.load((name, scenario_rows((name, 5, SHARED["АБМ"]))))["rejected"], [], "метка-дата — обычные оценки")
+        self.assertEqual(self.load(("АБМ 2.1__ноябрь.csv", body))["rejected"], [], "positive control: под подсказанным именем принят")
+
+    def test_export_waits_for_ordinary_ratings(self):
+        self.assertTrue(self.load(("АБМ 2.1.csv", scenario_rows(("a", 1, "Платежи"))))["waiting_for_ratings"])
+        self.load(*self.base())
+        self.assertEqual(self.marks(), [{"a": 5, "b": 4}, {"a": 1}])
+
+    def test_waiting_export_is_checked_by_rows(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("АБМ 2.1.csv", scenario_rows(("a", 9, "Платежи"))))
+        self.assertIn("строка 2", failure.exception.errors[0]["hint"])
+        self.assertEqual(self.names(), [])
+
+    def test_waiting_export_without_dictionary_does_not_block_ordinary_ratings(self):
+        self.load(("НИБ 2.1.csv", scenario_rows(("n", 2, "Выписка"), channel="Веб")), ("АБМ 2.1.csv", scenario_rows(("a", 1, "Платежи"))))
+        result = self.load(*self.base())
+        self.assertEqual(result["rejected_files"], ["НИБ 2.1.csv"])
+        self.assertIn("НИБ", result["rejected"][0]["hint"])
+        self.assertEqual(self.marks(), [{"a": 5, "b": 4}, {"a": 1}], "вторая ждавшая выгрузка принята")
+
+    def test_waiting_export_can_be_replaced(self):
+        self.load(("АБМ 2.1.csv", scenario_rows(("a", 1, "Платежи"))))
+        self.assertTrue(self.store.replace_sheet("АБМ 2.1", [self.store.stage("новые.csv", [scenario_rows(("e", 2, "Вход"))])])["waiting_for_ratings"])
+        self.load(*self.base())
+        self.assertEqual(self.marks()[1], {"e": 2})
+
+    def test_broken_export_does_not_block_ordinary_ratings(self):
+        result = self.load(("АБМ 2.1.csv", scenario_rows(("a", 9, "Платежи"))), *self.base())
+        self.assertEqual(result["rejected_files"], ["АБМ 2.1.csv"])
+        self.assertTrue(result["rejected"][0]["hint"].startswith("Файл «АБМ 2.1», строка 2:"))
+        self.assertEqual(self.marks(), [{"a": 5, "b": 4}, {}])
+
+    def test_export_is_replaced_by_its_channel_only(self):
+        self.load(*self.base(), ("АБМ 2.1.csv", scenario_rows(("a", 1, "Платежи"))))
+        self.store.replace_sheet("АБМ 2.1", [self.store.stage("новые.csv", [scenario_rows(("e", 2, "Вход"))])])
+        self.assertEqual(self.marks(), [{"a": 5, "b": 4}, {"e": 2}])
+        with self.assertRaises(ImportFailed):
+            self.store.replace_sheet("АБМ 2.1", [self.store.stage("АБМ.csv", [scenario_rows(("e", 2, "Вход"))])])
+        self.assertEqual(self.marks()[1], {"e": 2})
 
 
 class SharedDictionaryTest(unittest.TestCase):

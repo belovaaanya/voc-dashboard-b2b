@@ -29,8 +29,9 @@ from check_data import extract_checks, import_warnings
 from csv_workbook import FRAGMENT_SEPARATOR, CsvSheet, CsvWorkbook, file_stem, fragment_label, sheet_name
 from voc_schema import (
     AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, FEATURES_SHEET, FIRINGS_SHEET, INCIDENTS_SHEET, INSIGHTS_SHEET,
-    LABELS_SHEET, PLAN_SHEET, PIN_FIELDS, ROLLOUTS_SHEET,
-    SchemaError, as_channel, has_fragments, is_firings_export, is_rating_sheet, read_extract, read_service_sheets,
+    LABELS_SHEET, PLAN_SHEET, PIN_FIELDS, ROLLOUTS_SHEET, VOC21_SUFFIX,
+    SchemaError, as_channel, has_fragments, is_firings_export, is_rating_sheet, is_voc21_sheet, read_extract, read_service_sheets,
+    sheet_channel, read_voc21_sheets,
 )
 from import_messages import (
     NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_FIRINGS, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, SWALLOWED_RATINGS, SWALLOWED_SERVICE, check_messages, schema_message, unmapped_messages,
@@ -41,6 +42,13 @@ from xlsx_to_json import (PINS_ROLE, ConversionError, add_pins, build_pins, find
 SOURCE_NAME = "CSV по листам"
 # Лист оценок канала с меткой через тире, двоеточие, пробел (J-126) или одно подчёркивание (J-127) вместо `__`
 PART_NAME = re.compile(rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})\s*(?:[—–:_-]\s*|\s+)(\S.*)$")
+# Выгрузка VOC 2.1 с версией не через один пробел: «АБМ__2.1» встала бы частью обычных оценок. «2.1.2026» — дата, не версия
+_CHANNEL = rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})"
+VOC21_NAME = re.compile(rf"{_CHANNEL}[\s—–:_-]*\(?(?:VOC|v)?[\s_-]*2[.,]1\)?(?![.,]?\d)(?!\s*[-—–]\s*\d+[.,]\d)[\s—–:_-]*(.*)$", re.I)
+# После «__» стоит метка части, и «2.1 ноября» в ней — дата; версия — только вся метка или с приставкой VOC
+VOC21_LABEL = re.compile(rf"{_CHANNEL}__(?:\(?2[.,]1\)?(?:__(.*))?|\(?(?:VOC|v)[\s_-]*2[.,]1\)?(?![.,]?\d)[\s—–:_-]*(.*))$", re.I)
+# Без сверки канала: ей нужен справочник, а он может прийти позже
+ROW_CHECKS = {"required-fields", "mark-range", "emotion-class"}
 INDEX = "index.json"
 PLAN_HISTORY = "plan_history.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
@@ -97,18 +105,19 @@ def _rename(name: str, expected: str, why: str = "") -> dict:
 
 # J-126: почему часть листа переименовывается — иначе правка имени выглядит произвольной
 PART_WHY = " — часть листа канала называется через два подчёркивания"
+VOC21_WHY = " — так называется выгрузка для VOC 2.1"
 
 
 
 def _groups(staged: list[dict]) -> list[list[dict]]:
     """Принимаются вместе: части одного листа и лист со своим справочником из той же загрузки.
-    Оценки идут первыми: служебные листы проверяются уже на них."""
+    Оценки идут первыми, за ними оценки VOC 2.1: остальные листы проверяются уже на них."""
     groups: dict[str, list[dict]] = {}
     ratings = {entry["name"] for entry in staged if is_rating_sheet(entry["name"])}
     for entry in staged:
         channel = entry["name"].removeprefix(DICTIONARY_SHEET_PREFIX).strip()
         groups.setdefault(channel if channel in ratings else entry["name"], []).append(entry)
-    return sorted(groups.values(), key=lambda group: not any(is_rating_sheet(entry["name"]) for entry in group))
+    return sorted(groups.values(), key=lambda group: (not any(is_rating_sheet(entry["name"]) for entry in group), not _has_ratings(group)))
 
 
 def _missing(extract, entries: list[dict], staged: set[str]) -> list[dict]:
@@ -132,7 +141,8 @@ def _is_dictionary(name: str) -> bool:
 
 
 def _has_ratings(entries: list[dict]) -> bool:
-    return any(is_rating_sheet(entry["name"]) for entry in entries)
+    """Оценки VOC 1.0: без них дашборд не собирается, и выгрузка VOC 2.1 ждёт их, как служебный лист."""
+    return any(is_rating_sheet(entry["name"]) and not is_voc21_sheet(entry["name"]) for entry in entries)
 
 
 def _explain(group: list[dict], errors: list[dict], refused: list[str] = ()) -> list[dict]:
@@ -227,6 +237,18 @@ class SheetStore:
             raise ImportFailed([_error("duplicate-sheet", SAME_SHEET)])
 
     @staticmethod
+    def expected_voc21(entry: dict) -> str | None:
+        """Имя файла выгрузки VOC 2.1, если версия записана иначе: «АБМ__2.1.csv», «НИБ_2.1 ноябрь.csv»."""
+        if is_voc21_sheet(entry["name"]) and sheet_channel(entry["name"]) in CHANNEL_ALIASES.values():
+            return None
+        title = FRAGMENT_SEPARATOR.join(filter(None, (entry["name"], entry.get("label"))))
+        named = (VOC21_LABEL if re.match(rf"{_CHANNEL}__", title, re.I) else VOC21_NAME).match(title)
+        if not named:
+            return None
+        part = next(filter(None, named.groups()[1:]), "").strip()
+        return f"{named.group(1).upper()}{VOC21_SUFFIX}{FRAGMENT_SEPARATOR + part if part else ''}.csv"
+
+    @staticmethod
     def expected_name(title: str) -> str | None:
         """Правильное имя служебного листа, если `title` отличается от него только регистром.
 
@@ -234,7 +256,7 @@ class SheetStore:
         она читалась бы отдельным листом с каналом из колонки выгрузки, и ошибка говорила бы про канал и
         справочник, а не про имя файла. Подсказка — то же имя с разделителем частей.
         """
-        part = PART_NAME.match(title)
+        part = None if is_voc21_sheet(title) else PART_NAME.match(title)
         if part:
             return f"{part.group(1)}{FRAGMENT_SEPARATOR}{part.group(2).strip()}"
         for service in SERVICE_SHEETS:
@@ -340,9 +362,14 @@ class SheetStore:
     def _settle(self, staged: list[dict], versioned: bool) -> tuple[list[dict], object, list[dict], list[str]]:
         """Сначала весь набор: обычно он собирается, и разбор один. Отказ — листы по одному поверх прежних."""
         previous = self.sheets()
+        # Оценки VOC 2.1, загруженные раньше обычных, со справочником ещё не сверены: плохие не держат остальные листы
+        waiting = [] if _has_ratings(previous) else [entry for entry in previous if is_voc21_sheet(entry["name"])]
         errors, files, valid = [], [], []
         for entry in staged:
-            if expected := self.expected_name(entry["name"]):
+            if expected := self.expected_voc21(entry):
+                errors.append(_rename(_file_name(entry), expected, VOC21_WHY))
+                files.append(_file_name(entry))
+            elif expected := self.expected_name(entry["name"]):
                 # «PLAN.csv» иначе дал бы «нет обязательных колонок» листа оценок — причина была бы не видна.
                 why = PART_WHY if PART_NAME.match(entry["name"]) else ""
                 errors.append(_rename(_file_name(entry), _file_name({**entry, "name": expected, "source": None}), why))
@@ -359,11 +386,11 @@ class SheetStore:
             return merged, self._build(merged), errors, files
         except ImportFailed as failure:
             whole = failure.errors
-        if len(groups) == 1:
+        if len(groups) == 1 and not waiting:
             raise ImportFailed(errors + _explain(groups[0], whole))
 
         # Каждый лист проверен в наборе с принятыми: иначе не проверить связи между листами.
-        accepted, extract = previous, None
+        accepted, extract = [entry for entry in previous if entry not in waiting], None
         # Справочник без своего листа нужен всем листам оценок, поэтому встаёт первым. На пустом наборе
         # его не на чем проверить: его ошибку покажет сборка первого же листа, она называет справочник.
         shared = [entry for group in groups for entry in group if all(_is_dictionary(item["name"]) for item in group)]
@@ -378,7 +405,9 @@ class SheetStore:
                 errors.extend(_explain([entry], failure.errors))
                 files.append(_file_name(entry))
         refused: list[str] = []
-        for group in groups:
+        ordinary = [group for group in groups if _has_ratings(group)]
+        waiting_groups = _groups(waiting)
+        for group in [*ordinary, *waiting_groups, *(group for group in groups if group not in ordinary)]:
             if all(_is_dictionary(entry["name"]) for entry in group):
                 continue
             names = [_file_name(entry) for entry in group]
@@ -386,7 +415,7 @@ class SheetStore:
             if not _has_ratings([*accepted, *group]):
                 files.extend(names)
                 continue
-            candidate = self._merged(accepted, group, versioned)
+            candidate = [*accepted, *group] if group in waiting_groups else self._merged(accepted, group, versioned)
             try:
                 accepted, extract = candidate, self._build(candidate)
             except ImportFailed as failure:
@@ -403,8 +432,7 @@ class SheetStore:
         kept = []
         for entry in valid:
             try:
-                if problems := self._read([entry], read_service_sheets):
-                    raise ImportFailed([_error("firing-rows", hint) for hint in check_messages("firing-rows", problems, [])])
+                self._check_waiting(entry)
                 kept.append(entry)
             except ImportFailed as failure:
                 errors.extend(_explain([entry], failure.errors))
@@ -412,6 +440,13 @@ class SheetStore:
         if not kept:
             raise ImportFailed(errors)
         return self._merged(previous, kept, versioned), None, errors, files
+
+    def _check_waiting(self, entry: dict) -> None:
+        if not is_voc21_sheet(entry["name"]):
+            if problems := self._read([entry], read_service_sheets):
+                raise ImportFailed([_error("firing-rows", hint) for hint in check_messages("firing-rows", problems, [])])
+            return
+        self._run_checks(self._read([entry], read_voc21_sheets), [item for item in extract_checks(local=True) if item[0] in ROW_CHECKS])
 
     def _merged(self, entries: list[dict], staged: list[dict], versioned: bool) -> list[dict]:
         """Новый лист — в конец; служебный с тем же именем заменяется; фрагмент оценок — сразу за своим листом,
@@ -479,12 +514,13 @@ class SheetStore:
                     # Лист встаёт на место старого: порядок каналов не меняется от замены
                     at = next(index for index, item in enumerate(current) if item["name"] == name)
                     entries = [item for item in current[:at] if item["name"] != name] + [entry] + [item for item in current[at:] if item["name"] != name]
+                    waiting = not _has_ratings(entries)
                     try:
-                        extract = self._build(entries)
+                        extract = self._check_waiting(entry) if waiting else self._build(entries)
                     except ImportFailed as failure:
                         # Подсказка называет выбранный файл, а не лист: имя файла при замене может быть любым
                         raise ImportFailed(_explain([{**entry, "name": _file_name(staged[0])}], failure.errors)) from None
-                    warnings, entries = self._publish(extract, entries)
+                    warnings, entries = ([], entries) if waiting else self._publish(extract, entries)
                 except BaseException:
                     # Под замком: discard() взял бы его снова (Lock не реентерабелен)
                     self._pending.discard(entry["file"])
@@ -497,7 +533,7 @@ class SheetStore:
             if entry is None:
                 self.discard(staged)
             raise
-        return {**self.describe(), "warnings": warnings, "rejected": [], "rejected_files": [], "waiting_for_ratings": False, "replaced": name}
+        return {**self.describe(), "warnings": warnings, "rejected": [], "rejected_files": [], "waiting_for_ratings": waiting, "replaced": name}
 
     def _other_channel(self, name: str, staged: dict) -> str | None:
         """Другой канал, чьи данные выбраны для замены `name`: по имени файла или по колонке канала.
@@ -516,7 +552,7 @@ class SheetStore:
             for row in rows:
                 for index in columns:
                     found = as_channel(row[index]) if index < len(row) else ""
-                    if found and found != name and found in channels:
+                    if found and found != sheet_channel(name) and found in channels:
                         return found
         except (UnicodeDecodeError, csv.Error, ValueError, OSError, SchemaError):
             return None  # нечитаемый файл — отказ даст сборка, с её подсказкой
@@ -555,7 +591,7 @@ class SheetStore:
     def _has_pin_columns(self, entries: list[dict]) -> bool:
         def header(workbook):
             return {str(value or "").strip().casefold() for sheet in workbook.worksheets for value in next(sheet.iter_rows(), ())}
-        return bool(set(PIN_FIELDS) & self._read([entry for entry in entries if is_rating_sheet(entry["name"])], header))
+        return bool(set(PIN_FIELDS) & self._read([entry for entry in entries if is_rating_sheet(entry["name"]) and not is_voc21_sheet(entry["name"])], header))
 
     # ── сборка ─────────────────────────────────────────────────────────
 
@@ -565,9 +601,19 @@ class SheetStore:
     def _build(self, entries: list[dict]):
         """Разбор и проверки без записи: отказ не трогает `data/`."""
         extract = self._read(entries, lambda workbook: read_extract(workbook, local=True))
+        self._run_checks(extract, extract_checks(local=True))
 
+        # После проверок, как в start.sh: у нарушенного инварианта подсказка понятнее, чем у отказа конвертера.
+        try:
+            reject_unrepresentable(extract)
+        except ConversionError as error:
+            raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
+        return extract
+
+    @staticmethod
+    def _run_checks(extract, checks) -> None:
         failed = []
-        for code, check in extract_checks(local=True):
+        for code, check in checks:
             try:
                 problems = check(extract)
             except Exception:  # noqa: BLE001 — провал проверки, как в check_data.run
@@ -576,13 +622,6 @@ class SheetStore:
                 failed.extend(_error(code, message) for message in check_messages(code, problems, list(extract.channels)))
         if failed:
             raise ImportFailed(failed)
-
-        # После проверок, как в start.sh: у нарушенного инварианта подсказка понятнее, чем у отказа конвертера.
-        try:
-            reject_unrepresentable(extract)
-        except ConversionError as error:
-            raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
-        return extract
 
     def _read(self, entries: list[dict], read):
         try:
