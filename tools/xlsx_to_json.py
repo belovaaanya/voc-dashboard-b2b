@@ -220,6 +220,19 @@ def export_scenarios(ratings) -> dict[str, dict[str, str]]:
         if rating.scenario and rating.mark is not None:
             for trigger in rating.operations:
                 counts.setdefault(rating.channel, {}).setdefault(trigger, Counter())[rating.scenario] += 1
+    return _most_frequent(counts)
+
+
+def firing_scenarios(firings) -> dict[str, dict[str, str]]:
+    """Канал → триггер → сценарий ДКО счётчика; при расхождении — с наибольшим числом срабатываний."""
+    counts: dict[str, dict[str, Counter]] = {}
+    for row in firings:
+        if row.trigger and row.scenario:
+            counts.setdefault(row.channel, {}).setdefault(row.trigger, Counter())[row.scenario] += row.count
+    return _most_frequent(counts)
+
+
+def _most_frequent(counts: dict[str, dict[str, Counter]]) -> dict[str, dict[str, str]]:
     return {
         channel: {trigger: min(found, key=lambda name: (-found[name], name)) for trigger, found in triggers.items()}
         for channel, triggers in counts.items()
@@ -239,10 +252,12 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "kp": UNMAPPED_LABEL,
             "product": UNMAPPED_LABEL,
         }
-    # Сценарий ДКО триггера — из выгрузки, без него — из колонки справочника; ключ у каждого триггера, без сценария — null
-    exported = export_scenarios(extract.ratings)
-    scenarios = {channel: {**extract.scenarios.get(channel, {}), **exported.get(channel, {})}
-                 for channel in extract.scenarios.keys() | exported.keys()}
+    # Первым — счётчик: в выгрузке оценок у всех триггеров канала бывает один общий сценарий, и веса VOC 2.1 не работали бы
+    sources = (extract.scenarios, export_scenarios(extract.ratings), firing_scenarios(extract.firings))
+    scenarios: dict[str, dict[str, str | None]] = {}
+    for source in sources:
+        for channel, mapping in source.items():
+            scenarios.setdefault(channel, {}).update(mapping)
     for channel, mapping in operations.items():
         if channel in scenarios:
             for trigger, entry in mapping.items():
