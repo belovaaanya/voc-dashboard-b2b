@@ -615,12 +615,15 @@
   color: var(--color-text-tertiary);
 }
 
-/* J-95: карточка канала при выбранном сегменте — как невыбранные сегменты: не кнопка, поэтому наведение её не проявляет */
-.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card--metric-big {
+/*
+  J-95: карточка канала при выбранном сегменте — как невыбранные сегменты: не кнопка, поэтому наведение её не проявляет.
+  Не на странице роли: там карточка считает выбранный сегмент, а спрятанные плитки могут остаться нажатыми с главной
+*/
+.metrics-grid:not(.metrics-grid--role):has(.metric__toggle[aria-pressed='true']) .card--metric-big {
   filter: grayscale(1);
 }
 
-.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card--metric-big .metric__value--big {
+.metrics-grid:not(.metrics-grid--role):has(.metric__toggle[aria-pressed='true']) .card--metric-big .metric__value--big {
   background: none;
   color: var(--color-text-tertiary);
 }

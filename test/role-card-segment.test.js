@@ -49,3 +49,11 @@ test('J-95 на главной остаётся: с одним сегменто�
   const card = await cardAt('page=voc&segment=ММБ');
   assert.deepEqual([card.title, card.count], ['VOC АБМ', '10459']);
 });
+
+/* Плитки на странице роли только спрятаны и могут остаться нажатыми с главной — серой карточку делает CSS */
+test('J-95 серая карточка канала — только вне страницы роли', () => {
+  const css = readFileSync(path.join(root, 'site/css/blocks/metrics.css'), 'utf8');
+  const rules = [...css.matchAll(/^\.metrics-grid[^{]*\.card--metric-big[^{]*(?=\{)/gm)].map(([selector]) => selector);
+  assert.equal(rules.length, 2, 'оба правила J-95 найдены');
+  for (const selector of rules) assert.ok(selector.startsWith('.metrics-grid:not(.metrics-grid--role):has('), selector);
+});
