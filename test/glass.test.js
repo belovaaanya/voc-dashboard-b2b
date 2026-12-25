@@ -30,7 +30,7 @@ const GLASS_TOKENS = [
 ];
 const POPUP_ROOTS = /(?<![\w-])(control-popover|chart-tooltip)(?![\w-])/;
 /* В стилях окно — и корень, и его модификатор: .control-popover--period тоже не перекрашивает стекло */
-const POPUP_SELECTORS = /(?<![\w-])(control-popover|chart-tooltip|summary-tooltip)(--[\w-]+)?(?![\w-])/;
+const POPUP_SELECTORS = /(?<![\w-])(control-popover|chart-tooltip|summary-tooltip|notice-bar)(--[\w-]+)?(?![\w-])/;
 const SURFACE = /^(background(-color|-image)?|border(-color)?|box-shadow|(-webkit-)?backdrop-filter)$/;
 
 /* Плоские правила файла; вложенные в @media / @supports читаются вместе с остальными */
@@ -117,6 +117,8 @@ test('R-50 стили окон не перекрашивают поверхно�
 test('R-50 positive control: своя заливка или рамка у подсказки ловится', () => {
   assert.equal(popupSurfaceOffences('.chart-tooltip { background: var(--color-surface-sunken); }').length, 1);
   assert.equal(popupSurfaceOffences('.control-popover { border: 1px solid red; }').length, 1);
+  assert.equal(popupSurfaceOffences('.page-title > .notice-bar { background: var(--control-raised); }').length, 1);
+  assert.equal(popupSurfaceOffences('.notice-bar__action { background: var(--notice-action-fill); }').length, 0);
   assert.equal(popupSurfaceOffences('.control-popover--period { background: var(--color-surface); }').length, 1);
   assert.equal(popupSurfaceOffences('.card .chart-tooltip--below { box-shadow: none; }').length, 1);
   assert.equal(popupSurfaceOffences('.control-popover__apply { background: white; }').length, 0);

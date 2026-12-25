@@ -3,7 +3,7 @@
 import { element } from '../ui/dom.js';
 
 export function noticeBar({ action, label = '' }) {
-  const item = element('div', 'notice-bar');
+  const item = element('div', 'notice-bar glass');
   item.hidden = true;
   item.setAttribute('role', 'status');
   const text = element('span', 'notice-bar__text');

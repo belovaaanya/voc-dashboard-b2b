@@ -73,11 +73,11 @@ export function pageChannel(page, channels) {
 }
 
 /*
-  Без выбора — VOC 2.1; VOC 1.0 — только в режиме разработчика: у продакта нет переключателя, чтобы вернуться со ссылки.
+  Без выбора — VOC 1.0; VOC 2.1 — только в режиме разработчика: у продакта нет переключателя, чтобы вернуться со ссылки.
   `weighted` — страница считает VOC 2.1: он определён для роли (D-65), поэтому это «Главная» и страницы ролей
 */
 function withVersion({ vocVersion: asked, weighted: _derived, ...rest }) {
-  if (asked === VOC_10 && blockShown('voc-toggle', isDeveloperMode())) return { ...rest, vocVersion: VOC_10 };
+  if (asked !== VOC_21 || !blockShown('voc-toggle', isDeveloperMode())) return { ...rest, vocVersion: VOC_10 };
   return { ...rest, vocVersion: VOC_21, ...(rest.page === HOME_PAGE || ROLE_PAGES[rest.page] ? { weighted: true } : {}) };
 }
 
