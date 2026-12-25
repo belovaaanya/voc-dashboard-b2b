@@ -106,6 +106,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/blocks-feature-rollouts.md](docs/blocks-feature-rollouts.md) | страница «Фичи АБМ»: диаграмма Ганта раскаток фич по версиям |
 | [docs/blocks-role-focus.md](docs/blocks-role-focus.md) | страница «Роли 2»: плитки ролей и блоки главной по выбранной роли |
 | [docs/desktop-app.md](docs/desktop-app.md) | десктопное приложение: загрузка CSV и из Confluence, релизы и обновления, обратная связь, страница скачивания |
+| [docs/usage-logging.md](docs/usage-logging.md) | логирование действий в веб-версии (предложение): события, что не собираем, требования к хранилищу |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |
 | [docs/onboarding-codex.md](docs/onboarding-codex.md) | подключение участника с Codex; работа вдвоём, передача ветки |
 
