@@ -1,16 +1,20 @@
-/* Служебная строка над заголовком страницы (components/notice-bar.js; docs/desktop-app.md, «Обновления») */
+/*
+  Служебная строка над заголовком страницы (components/notice-bar.js; docs/desktop-app.md, «Обновления»).
+  Рамка, заливка и тень — только из .glass (shell.css)
+*/
 .notice-bar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--notice-width);
   margin-bottom: var(--space-2);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  border: var(--divider-width) solid var(--color-control-border);
-  border-radius: var(--radius-control);
-  background: var(--control-raised);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--radius-card);
   color: var(--color-text-strong);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
+  font: var(--type-text-strong);
+  letter-spacing: var(--tracking-text-strong);
 }
 
 .notice-bar[hidden] {
@@ -20,16 +24,21 @@
 .notice-bar__text {
   flex: 1 1 auto;
   min-width: 0;
+  padding-block: var(--space-2);
 }
 
 .notice-bar__action {
   flex-shrink: 0;
-  padding: var(--space-1) var(--space-3);
-  border: var(--hairline) solid var(--color-text-strong);
+  padding: var(--space-2) var(--space-6);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-text-strong);
-  color: var(--color-on-accent);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  background: var(--notice-action-fill);
+  color: inherit;
+  font: var(--type-text-strong);
+  letter-spacing: var(--tracking-text-strong);
   cursor: pointer;
+}
+
+.notice-bar__action:hover {
+  background: var(--notice-action-fill-hover);
 }
