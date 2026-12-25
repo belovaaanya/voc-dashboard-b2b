@@ -511,15 +511,15 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     files[0]["rows"] = len(ratings)
     files[1]["rows"] = len(verbatim["items"])
     files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
-    if (pins := build_pins(extract))["items"]:
-        files.append(write_pins(out, pins))
     if (firings := build_firings(extract))["items"]:
         files.append({**write_hashed(out, FIRINGS_ROLE, firings), "rows": len(firings["items"])})
-
     if extract.voc21:
         ratings21, verbatim21 = build_ratings(extract.voc21), build_verbatim(extract.voc21)
         files += [{**write_hashed(out, RATINGS21_ROLE, ratings21), "rows": len(ratings21)},
                   {**write_hashed(out, VERBATIM21_ROLE, verbatim21), "rows": len(verbatim21["items"])}]
+    # Пины — последними, как их дописывает add_pins
+    if (pins := build_pins(extract))["items"]:
+        files.append(write_pins(out, pins))
 
     manifest = {
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
