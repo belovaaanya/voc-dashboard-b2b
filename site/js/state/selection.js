@@ -30,17 +30,24 @@ function baseRows(rows, state, dimensions, reference) {
   return bases(rows, key, compute, (cached) => cached.reference === reference);
 }
 
-/* Первая строка с датой не раньше `date` (`after` — позже `date`) в отсортированном по дате срезе */
-function boundary(rows, date, after = false) {
+/* Номер первой строки, для которой `passed` верно; строки отсортированы: сначала «нет», потом «да» */
+function firstIndex(rows, passed) {
   let low = 0;
   let high = rows.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (after ? rows[middle].appeal_date <= date : rows[middle].appeal_date < date) low = middle + 1;
-    else high = middle;
+    if (passed(rows[middle])) high = middle;
+    else low = middle + 1;
   }
   return low;
 }
+
+/* Границы периода задаёт только `inPeriod`: каждая ищется отдельно, вторая снята */
+const ANY_DATE = { from: '', to: '\uffff' };
+const periodSlice = (rows, { from, to }) => rows.slice(
+  firstIndex(rows, (row) => inPeriod(row, { ...ANY_DATE, from })),
+  firstIndex(rows, (row) => !inPeriod(row, { ...ANY_DATE, to })),
+);
 
 /* Порядок строк сохраняется: при дублях кода первая запись побеждает */
 function filterRows(rows, state, period, dimensions, reference) {
@@ -50,7 +57,7 @@ function filterRows(rows, state, period, dimensions, reference) {
     return rows.filter((row) => inChannel(row, query) && inPeriod(row, query) && byHeaderFilters(row, query));
   }
   const base = baseRows(rows, state, dimensions, reference);
-  if (base.sorted) return base.rows.slice(boundary(base.rows, period.from), boundary(base.rows, period.to, true));
+  if (base.sorted) return periodSlice(base.rows, period);
   return base.rows.filter((row) => inPeriod(row, period));
 }
 
