@@ -114,22 +114,36 @@ async function loadFirings(source) {
   return expandFirings(file);
 }
 
+/* Оценки выгрузки VOC 2.1 — только если она загружена (data-model §3.9); null — в VOC 2.1 на страницах ролей «Нет данных», не VOC 1.0 */
+async function loadRatings21(source) {
+  if (!hasRole(source, 'ratings-21')) return null;
+  const url = fileUrl(source, 'ratings-21');
+  const rows = await fetchJson(url, 'default');
+  if (!Array.isArray(rows)) throw new Error(`${url}: ожидался массив объектов (data-model §7)`);
+  return rows;
+}
+
+function optional(loading) {
+  return loading.catch((error) => {
+    console.error(error);
+    return null;
+  });
+}
+
 let opening = null;
 
 /** Данные открытия страницы: манифест, затем ratings и reference параллельно; один запуск на страницу. */
 export function startLoading() {
   if (!opening) {
     opening = loadSource().then(async (source) => {
-      if (source.source === SOURCE_EMPTY) return { source, rows: [], reference: null };
-      const [rows, reference, firings] = await Promise.all([
+      if (source.source === SOURCE_EMPTY) return { source, rows: [], rows21: null, failed21: false, reference: null };
+      const [rows, reference, firings, rows21] = await Promise.all([
         loadRatings(source),
         hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
-        loadFirings(source).catch((error) => {
-          console.error(error);
-          return null;
-        }),
+        optional(loadFirings(source)),
+        optional(loadRatings21(source)),
       ]);
-      return { source, rows, reference: reference && firings ? { ...reference, firings } : reference };
+      return { source, rows, rows21, failed21: !rows21 && hasRole(source, 'ratings-21'), reference: reference && firings ? { ...reference, firings } : reference };
     });
     /* Ошибку обрабатывает main.js; до его подписки она не должна считаться необработанной */
     opening.catch(() => {});
@@ -144,6 +158,6 @@ export async function loadPins(opened, { fresh = false } = {}) {
 }
 
 /* Тексты грузятся по требованию, а не при открытии страницы (data-model §7) */
-export function loadVerbatim(source) {
-  return fetchJson(fileUrl(source, 'verbatim'), 'default');
+export function loadVerbatim(source, role = 'verbatim') {
+  return fetchJson(fileUrl(source, role), 'default');
 }

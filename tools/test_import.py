@@ -593,6 +593,8 @@ class ImportTest(unittest.TestCase):
                                         ["АБМ", "05.10.2026", "Бухгалтер", "Платёж", 10], ["АБМ", "07.10.2026", "Бухгалтер", "Платёж", 4],
                                         ["АБМ", "06.10.2026", "Без роли", "Платёж", 99])
         extract.ratings[0] = replace(extract.ratings[0], channel="АБМ", role="Бухгалтер", mark=5)
+        self.assertEqual(converter.build_firings(extract)["items"], [], "оценки VOC 1.0 роль счётчику не дают")
+        extract.voc21 = replace(extract, voc21=None)
         self.assertEqual(converter.build_firings(extract), {"dates": ["2026-10-05", "2026-10-07"], "items": [
             {"channel": "АБМ", "role": "Бухгалтер", "trigger": "Платёж", "counts": [10, 4]}]})
 
@@ -1268,15 +1270,18 @@ class DictionaryScenarioTest(unittest.TestCase):
 
 
 class ExportScenarioTest(unittest.TestCase):
-    """Сценарий ДКО из `dialogschemename` выгрузки главнее колонки справочника (calc-core §9)."""
+    """Сценарий ДКО: счётчик срабатываний, затем `dialogschemename` выгрузки VOC 2.1, затем колонка справочника (calc-core §9)."""
 
-    def build(self, *ratings, dictionary=(vs.DICTIONARY_COLUMNS, ["Платёж", "КП", "Платежи"], ["Выписка", "КП", "Выписки"])):
+    def build(self, *ratings, dictionary=(vs.DICTIONARY_COLUMNS, ["Платёж", "КП", "Платежи"], ["Выписка", "КП", "Выписки"]), firings=()):
         workspace = tempfile.TemporaryDirectory(prefix="voc-export-scenario-")
         self.addCleanup(workspace.cleanup)
         source = Path(workspace.name) / "synthetic.xlsx"
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "АБМ"
+        sheet.append([*HEADERS, "DialogSchemeName"])
+        sheet.append([*VALUES, "Использование мобильного приложения (АБМ)"])
+        sheet = workbook.create_sheet("АБМ 2.1")
         sheet.append([*HEADERS, "DialogSchemeName"])
         for code, operation, scenario, mark in ratings:
             values = list(VALUES)
@@ -1285,6 +1290,11 @@ class ExportScenarioTest(unittest.TestCase):
         sheet = workbook.create_sheet("Справочник АБМ")
         for row in dictionary:
             sheet.append(row)
+        if firings:
+            sheet = workbook.create_sheet(vs.FIRINGS_SHEET)
+            sheet.append(["канал", "дата", "роль", "триггер", "срабатываний", "сценарий"])
+            for channel, day, trigger, count, scenario in firings:
+                sheet.append([channel, day, "Бухгалтер", trigger, count, scenario])
         workbook.save(source)
         workbook.close()
         extract = vs.prepare_import(vs.load(source))
@@ -1303,13 +1313,25 @@ class ExportScenarioTest(unittest.TestCase):
 
         self.assertEqual((operations["Платёж"]["scenario"], operations["Выписка"]["scenario"]), ("Оплата", "Экспорт"))
 
+    def test_firings_scenario_wins_over_shared_scenario_of_ratings(self):
+        ratings = [("VOC-1", "Платёж", "Общий", 5), ("VOC-2", "Выписка", "Общий", 4), ("VOC-3", "Вход", "Общий", 4)]
+        dictionary = (vs.DICTIONARY_COLUMNS, *([name, "КП", name] for name in ("Платёж", "Выписка", "Вход")))
+        scenarios = lambda firings: {trigger: entry["scenario"] for trigger, entry in
+                                     self.build(*ratings, dictionary=dictionary, firings=firings).items()}
+
+        self.assertEqual(set(scenarios(()).values()), {"Общий"}, "positive control: без счётчика — сценарий оценок")
+        self.assertEqual(scenarios([
+            ("АБМ", "2026-10-05", "Платёж", 10, "Оплата"), ("АБМ", "2026-10-06", "Платёж", 30, "Перевод"), ("АБМ", "2026-10-07", "Платёж", 25, "Оплата"),
+            ("АБМ", "2026-10-05", "Выписка", 5, None), ("НИБ", "2026-10-05", "Вход", 5, "Чужой канал")]),
+            {"Платёж": "Оплата", "Выписка": "Общий", "Вход": "Общий"}, "при расхождении — больше срабатываний; пустой сценарий и чужой канал не берутся")
+
     def test_trigger_without_ratings_and_dictionary_scenario_gets_none(self):
         operations = self.build(("VOC-1", "Платёж", "Оплата", 5))
 
         self.assertIsNone(operations["Выписка"]["scenario"])
 
     def test_empty_column_keeps_dictionary_scenario(self):
-        operations = self.build(("VOC-1", "Платёж", None, 5), dictionary=(
+        operations = self.build(("VOC-1", "Платёж", None, 5), ("VOC-2", "Выписка", "Выписка", 5), dictionary=(
             [*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Из справочника"]))
 
         self.assertEqual(operations["Платёж"]["scenario"], "Из справочника", "positive control: без значений в выгрузке — справочник")

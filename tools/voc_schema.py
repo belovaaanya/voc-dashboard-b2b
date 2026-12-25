@@ -433,14 +433,41 @@ class Extract:
     scenarios: dict[str, dict[str, str | None]] = field(default_factory=dict)
     firings: list[FiringRow] = field(default_factory=list)
     firing_problems: list[str] = field(default_factory=list)
+    # Оценки выгрузки VOC 2.1 со справочниками книги; остальные листы — только у основной. None — не загружена
+    voc21: Extract | None = None
 
     @property
     def channels(self) -> list[str]:
         seen: list[str] = []
-        for rating in self.ratings:
+        for rating in (*self.ratings, *(self.voc21.ratings if self.voc21 else ())):
             if rating.channel not in seen:
                 seen.append(rating.channel)
         return seen
+
+
+# Оценки для VOC 2.1 — отдельная выгрузка с теми же колонками: листы «АБМ 2.1» и «НИБ 2.1» (data-model §3.9)
+VOC21_SUFFIX = " 2.1"
+# Сценарий выгрузки VOC 1.0 — один на канал; в выгрузке VOC 2.1 у оценок сценарии ДКО
+SHARED_SCENARIO = re.compile(r"использование\s+(мобильного\s+приложения|интернет[\s‑–-]*банка)\b", re.I)
+
+
+def is_voc21_sheet(name: str) -> bool:
+    return is_rating_sheet(name) and name.endswith(VOC21_SUFFIX)
+
+
+def sheet_channel(name: str) -> str:
+    """Канал листа оценок: у «АБМ 2.1» — АБМ."""
+    return name.removesuffix(VOC21_SUFFIX)
+
+
+def _check_scenarios(name: str, rows: list[Rating]) -> None:
+    """Выгрузки двух версий различаются только сценариями: перепутанный файл молча исказил бы обе."""
+    shared = sum(1 for row in rows if row.scenario and SHARED_SCENARIO.match(row.scenario))
+    own = sum(1 for row in rows if row.scenario) - shared
+    if is_voc21_sheet(name) and rows and own <= shared:
+        raise SchemaError(f"лист «{name}»: нет сценариев ДКО для VOC 2.1")
+    if not is_voc21_sheet(name) and own > shared:
+        raise SchemaError(f"лист «{name}»: сценарии ДКО от VOC 2.1")
 
 
 def is_rating_sheet(name: str) -> bool:
@@ -1013,9 +1040,11 @@ def read_extract(workbook, *, local=False) -> Extract:
     dropped, overlap, missing = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events, scenarios)
     firings, problems, replaced = _join_firings(events[FIRINGS_SHEET])
     dropped += replaced
+    ratings = canonical_ratings(ratings, dictionaries)
+    ratings21 = [rating for rating in ratings if is_voc21_sheet(rating.sheet)]
+    ratings = [rating for rating in ratings if not is_voc21_sheet(rating.sheet)]
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
-    ratings = canonical_ratings(ratings, dictionaries)
     firings = canonical_firings(firings, dictionaries)
     labels = canonical_labels(labels, dictionaries)
     insights = canonical_insights(insights, dictionaries)
@@ -1024,8 +1053,16 @@ def read_extract(workbook, *, local=False) -> Extract:
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
                       dropped_fragments=dropped, audience=events[AUDIENCE_SHEET], missing_from_fragments=missing,
                       features=events[FEATURES_SHEET], scenarios=scenarios,
-                      firings=firings, firing_problems=problems)
+                      firings=firings, firing_problems=problems,
+                      voc21=Extract(ratings21, dictionaries, [], []) if ratings21 else None)
     return prepare_import(extract, local=local)
+
+
+def read_voc21_sheets(workbook) -> Extract:
+    """Оценки VOC 2.1 без обычных: выгрузка ждёт их, но строки проверяются сразу."""
+    ratings: list[Rating] = []
+    _read_workbook(workbook, ratings, {}, [], [], [], {})
+    return Extract(ratings, {}, [], [])
 
 
 def read_service_sheets(workbook) -> list[str]:
@@ -1117,13 +1154,17 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
                                emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:
         notices.append("import-conflicts-resolved")
-    channels = {rating.channel for rating in ratings}
+    voc21 = prepare_import(extract.voc21, local=local) if extract.voc21 else None
+    if voc21:
+        notices += [code for code in voc21.import_warnings if code not in notices]
+        resolved += voc21.resolved_conflicts
+    channels = {rating.channel for rating in (*ratings, *(voc21.ratings if voc21 else ()))}
     plan = [row for row in extract.plan if not local or row.channel in channels]
     if len(plan) != len(extract.plan):
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
                    extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience,
-                   extract.missing_from_fragments, extract.features, extract.scenarios, extract.firings, extract.firing_problems)
+                   extract.missing_from_fragments, extract.features, extract.scenarios, extract.firings, extract.firing_problems, voc21)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -1194,6 +1235,9 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
         else:
             excluded = getattr(sheet, "excluded_codes", ())
             rows = [row for row in _read_ratings(sheet, _rating_positions(name, header)) if row.voc_ccode not in excluded]
+            # Принятый раньше лист не отклоняется: иначе новая проверка закрыла бы уже собранный дашборд
+            if not getattr(sheet, "accepted", False):
+                _check_scenarios(name, rows)
             if found := _missing_from(fragments.setdefault(name, []), rows):
                 missing[position] = found
             overlap = _replace_older(fragments[name], rows) or overlap
@@ -1224,7 +1268,7 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
     candidates = {}
     for index, written in enumerate(header):
         canonical = COLUMN_NAMES.get(written.casefold()) if written else None
-        if canonical is None and sheet_name == "НИБ" and written:
+        if canonical is None and sheet_channel(sheet_name) == "НИБ" and written:
             canonical = NIB_COLUMN_NAMES.get(written.casefold())
         if canonical is None:
             continue
@@ -1237,7 +1281,7 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
         pair = RATING_COLUMN_PAIRS.get(canonical)
         preferred = PREFERRED_RATING_COLUMNS.get(canonical)
         names = {header[index].casefold() for index in indices}
-        nib_pair = NIB_RATING_PAIRS.get(canonical) if sheet_name == "НИБ" else None
+        nib_pair = NIB_RATING_PAIRS.get(canonical) if sheet_channel(sheet_name) == "НИБ" else None
         if len(indices) == 2 and nib_pair and names == set(nib_pair):
             positions[canonical] = next(index for index in indices if header[index].casefold() == nib_pair[1])
             continue
@@ -1285,6 +1329,7 @@ def _cross_group(value):
 
 
 def _read_ratings(sheet, positions):
+    is_nib = sheet_channel(sheet.title) == "НИБ"
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
             continue
@@ -1296,7 +1341,7 @@ def _read_ratings(sheet, positions):
             appeal_date=as_date(cells["APPEAL_DATE"]),
             appeal_time=as_clock(cells["APPEAL_DATE"]),
             answer_date=as_date(cells["ANSWER_DATE"]),
-            channel="НИБ" if sheet.title == "НИБ" else as_channel(cells["CHANNEL_NAME"]),
+            channel="НИБ" if is_nib else as_channel(cells["CHANNEL_NAME"]),
             segment=as_segment(cells["CLIENTSEGMENT_CCODE"]) or "",
             operation_name=as_text(cells["OPERATION_NAME"]) or "",
             mark=as_mark(cells["MARK1_VALUE"]),
@@ -1315,7 +1360,7 @@ def _read_ratings(sheet, positions):
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
             **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
             **{name: as_pin(cells.get(name)) for name in PIN_FIELDS},
-            screen=as_page(cells.get(PAGE_COLUMN)) if sheet.title == "НИБ" else as_screen(cells.get(SCREEN_COLUMN)),
+            screen=as_page(cells.get(PAGE_COLUMN)) if is_nib else as_screen(cells.get(SCREEN_COLUMN)),
             scenario=as_text(cells.get(SCENARIO_COLUMN)),
         )
 

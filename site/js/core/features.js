@@ -73,7 +73,7 @@ export const BLOCK_STATUS = {
   'incident-drop': PROD,
   'incident-decline': PROD,
   'feature-rollouts': PROD,
-  'voc-21': DEV,
+  'voc-toggle': DEV,
 };
 
 export const pageStatus = (page) => PAGE_STATUS[page] ?? DEV;

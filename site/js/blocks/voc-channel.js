@@ -22,7 +22,7 @@ import { CHANNEL_DIMENSION, metricSegments } from '../core/dimensions.js';
 import { appendAll, element } from '../ui/dom.js';
 import { formatVoc } from '../core/format.js';
 import { deltaOf, voc } from '../core/metrics.js';
-import { VOC_21, missingWeighted } from '../core/voc-weighted.js';
+import { NO_EXPORT, VOC_21, missingWeighted } from '../core/voc-weighted.js';
 import { planFor } from '../core/plan.js';
 import { withFilter } from '../state/url-state.js';
 import {
@@ -94,7 +94,7 @@ export function renderVocChannel(block, context) {
   block.setHead();
   setPlanGlow(block, null);
   if (slice.length === 0) {
-    block.setState(EMPTY);
+    block.setState(EMPTY, weighted && !context.channelRows.length ? NO_EXPORT : undefined);
     return;
   }
 

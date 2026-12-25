@@ -24,21 +24,21 @@ const ROWS = [
   row('cash', 'Предприниматель', 'ММБ', 'НИБ', { operations: ['Подтверждение категорий кэшбека'] }),
 ];
 const manifestPeriod = { from: '2026-05-01', to: '2026-05-31' };
+const exportOf = (rows) => ({ rows, fallbackPeriod: { preset: 'month', ...manifestPeriod, complete: true }, manifestPeriod });
 const resolve = (requested, rows = ROWS) => resolveState({ filters: {}, ...requested },
-  { rows, reference: {}, channels: ['АБМ', 'НИБ'], fallbackPeriod: { preset: 'month', ...manifestPeriod, complete: true }, manifestPeriod });
+  { ...exportOf(rows), voc21: exportOf(rows), reference: {}, channels: ['АБМ', 'НИБ'] });
 const ids = (rows) => rows.map(({ voc_ccode: id }) => id);
 
-test('оценки роли — по договорённости канала, а не по колонке роли', () => {
+test('оценки роли — по разметке выгрузки', () => {
   assert.deepEqual(ids(rowsOfRole(ROWS, 'НИБ', 'Предприниматель')), ['e', 'cash']);
-  assert.deepEqual(ids(rowsOfRole(ROWS, 'НИБ', 'Фин.эксперт')), ['f', 'n']);
+  assert.deepEqual(ids(rowsOfRole(ROWS, 'НИБ', 'Фин.эксперт')), ['f'], 'без роли в КИБ — не Фин.эксперт');
   assert.equal(rowsOfRole(ROWS, 'НИБ', 'Бухгалтер'), rowsOfRole(ROWS, 'НИБ', 'Бухгалтер'), 'та же роль — тот же массив');
 });
 
-test('по умолчанию Предприниматель; роль без данных в канале и неизвестная — тоже он', () => {
-  assert.equal(focusedRole(undefined, 'НИБ'), 'Предприниматель');
-  assert.equal(focusedRole('Альфа-Босс', 'НИБ'), 'Альфа-Босс');
-  assert.equal(focusedRole('Альфа-Босс', 'АБМ'), 'Предприниматель');
-  assert.equal(focusedRole('Кто-то', 'НИБ'), 'Предприниматель');
+test('по умолчанию Предприниматель; неизвестная роль — тоже он', () => {
+  assert.equal(focusedRole(undefined), 'Предприниматель');
+  assert.equal(focusedRole('Альфа-Босс'), 'Альфа-Босс');
+  assert.equal(focusedRole('Кто-то'), 'Предприниматель');
 });
 
 test('страница сужает срез ролью и снимает невидимые фильтры; кэшбек — по переключателю шапки', () => {
@@ -155,7 +155,7 @@ test('неделя графика целая, если выгрузка её н�
   assert.deepEqual(partial({}), [true], 'positive control: по оценкам одной роли неделя казалась бы неполной');
 });
 
-/* «Сравнение выборок»: фильтр «Роли» по договорённости, а не по колонке выгрузки (docs/blocks-rollout.md) */
+/* «Сравнение выборок»: в фильтре «Роли» четыре роли «Главной» и «Без роли» (docs/blocks-rollout.md) */
 const CHOICE_ROWS = [...ROWS, row('lpr', 'ЛПР'), row('fMmb', 'Фин.эксперт'), row('boss', 'Альфа-Босс'),
   row('abmF', 'Фин.эксперт', 'СБ', 'АБМ'), row('abmN', null, 'СБ', 'АБМ'), row('abmBoss', 'Альфа-Босс', 'СБ', 'АБМ')];
 const picked = (channel, role, page = 'rollout') => {
@@ -169,29 +169,25 @@ test('«Сравнение выборок»: в фильтре «Роли» че
   const all = ['Альфа-Босс', 'Бухгалтер', 'Предприниматель', 'Фин.эксперт', NO_ROLE];
   assert.deepEqual(picked('НИБ', []).dimension.options, all);
   assert.deepEqual(picked('НИБ', ['Фин.эксперт']).ids, ids(rowsOfRole(CHOICE_ROWS, 'НИБ', 'Фин.эксперт')));
-  assert.deepEqual(picked('НИБ', ['Фин.эксперт']).ids, ['f', 'n'], 'СБ и КИБ: своя роль и без роли; ММБ не входит');
+  assert.deepEqual(picked('НИБ', ['Фин.эксперт']).ids, ['f', 'fMmb'], 'своя роль в любом сегменте, без роли — нет');
   assert.deepEqual(picked('НИБ', [NO_ROLE]).ids, ['n', 'small']);
-  assert.deepEqual(picked('НИБ', ['Фин.эксперт', NO_ROLE]).ids, ['f', 'n', 'small'], 'оценка обоих пунктов — один раз');
-  assert.deepEqual(picked('АБМ', ['Фин.эксперт']).ids, ['abmN'], 'АБМ: только оценки без роли');
+  assert.deepEqual(picked('НИБ', ['Фин.эксперт', NO_ROLE]).ids, ['f', 'n', 'small', 'fMmb']);
+  assert.deepEqual(picked('АБМ', ['Фин.эксперт']).ids, ['abmF']);
   assert.deepEqual(picked('НИБ', ['ЛПР']).roles, [], 'ЛПР из ссылки снимается');
 });
 
-test('Альфа-Босс АБМ в списке есть, но недоступен: данные в Кубе', () => {
-  const { dimension, roles } = picked('АБМ', ['Альфа-Босс']);
-  assert.ok(dimension.listed.includes('Альфа-Босс'));
-  assert.equal(dimension.unavailable.get('Альфа-Босс'), 'данные — в Кубе');
-  assert.deepEqual(roles, [], 'выбор из НИБ снимается, а не даёт пустую страницу');
-  assert.deepEqual(picked('НИБ', ['Альфа-Босс']).ids, ['boss'], 'positive control');
+test('Альфа-Босс АБМ доступен в фильтре: роль считается по разметке', () => {
+  assert.deepEqual(picked('АБМ', ['Альфа-Босс']).ids, ['abmBoss']);
 });
 
-test('на других страницах фильтр «Роли» — роли выгрузки, «Без роли» с собой не переносится', () => {
+test('на других страницах фильтр «Роли» — все роли выгрузки, «Без роли» с собой не переносится', () => {
   assert.deepEqual(picked('НИБ', ['ЛПР'], 'voc').ids, ['lpr']);
   assert.deepEqual(picked('НИБ', ['Фин.эксперт'], 'voc').ids, ['f', 'fMmb']);
   assert.deepEqual(picked('НИБ', [NO_ROLE], 'voc').roles, []);
 });
 
 const SHARED_REFERENCE = {};
-test('срез по правилу роли кэшируется и не смешивается со срезом по роли выгрузки', () => {
+test('срез фильтра «Роли» кэшируется и совпадает со страницей, где в списке все роли', () => {
   const sliceOn = (page) => {
     const { state, period, eligible, dimensions } = resolve({ page, channel: 'НИБ', filters: { role: ['Фин.эксперт'] } }, CHOICE_ROWS);
     return createSelector({ rows: eligible, state, period, dimensions, reference: SHARED_REFERENCE })().rows;
@@ -199,5 +195,5 @@ test('срез по правилу роли кэшируется и не сме�
   const ruled = sliceOn('rollout');
   assert.deepEqual(ids(sliceOn('voc')), ['f', 'fMmb']);
   assert.equal(sliceOn('rollout'), ruled, 'тот же срез — тот же массив');
-  assert.deepEqual(ids(ruled), ['f', 'n']);
+  assert.deepEqual(ids(ruled), ['f', 'fMmb']);
 });

@@ -25,11 +25,12 @@ import warnings
 from collections import Counter, defaultdict
 from datetime import date
 from fractions import Fraction
+from functools import wraps
 from pathlib import Path
 
 from voc_schema import (
     CHANNEL_ALIASES, DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, NO_SEGMENT, SEGMENTS, Extract, SchemaError,
-    audience_count, feature_problems, incident_effect, incident_problems, load, rollout_users,
+    audience_count, feature_problems, incident_effect, incident_problems, load, rollout_users, sheet_channel,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -107,6 +108,15 @@ def product_voc(extract: Extract, rows: list, product: str) -> tuple[int, float 
 # --- свойства любой выгрузки -------------------------------------------------
 
 
+def both_exports(check):
+    """Проверка оценок — и по выгрузке VOC 2.1: код оценки уникален внутри своей выгрузки."""
+    @wraps(check)
+    def checked(extract, **options):
+        return check(extract, **options) + (check(extract.voc21, **options) if extract.voc21 else [])
+    return checked
+
+
+@both_exports
 def check_channel_sheets(extract: Extract) -> list[str]:
     """Имя листа оценок — это канал: иначе справочник канала подцепится не к
     тем строкам (§3)."""
@@ -115,7 +125,7 @@ def check_channel_sheets(extract: Extract) -> list[str]:
     for rating in extract.ratings:
         by_sheet[rating.sheet].add(rating.channel)
     for sheet, channels in sorted(by_sheet.items()):
-        if channels != {sheet}:
+        if channels != {sheet_channel(sheet)}:
             problems.append(f"лист «{sheet}»: CHANNEL_NAME = {sorted(channels)}")
     for channel in extract.channels:
         if channel not in extract.dictionaries:
@@ -123,6 +133,7 @@ def check_channel_sheets(extract: Extract) -> list[str]:
     return problems
 
 
+@both_exports
 def check_required_fields(extract: Extract, *, local=False) -> list[str]:
     problems = []
     for rating in extract.ratings:
@@ -140,6 +151,7 @@ def check_required_fields(extract: Extract, *, local=False) -> list[str]:
     return problems
 
 
+@both_exports
 def check_ccode_unique(extract: Extract) -> list[str]:
     """VOC_CCODE — ключ дедупликации в неаддитивных разрезах (§5.2)."""
     counts = Counter(rating.voc_ccode for rating in extract.ratings)
@@ -150,6 +162,7 @@ def check_ccode_unique(extract: Extract) -> list[str]:
     ]
 
 
+@both_exports
 def check_mark_range(extract: Extract) -> list[str]:
     problems = []
     for rating in extract.ratings:
@@ -160,6 +173,7 @@ def check_mark_range(extract: Extract) -> list[str]:
     return problems
 
 
+@both_exports
 def check_distribution(extract: Extract) -> list[str]:
     """Доли распределения оценок 1–5 обязаны давать ровно 100 %.
 
@@ -185,6 +199,7 @@ def check_distribution(extract: Extract) -> list[str]:
     return problems
 
 
+@both_exports
 def check_dictionary_join(extract: Extract) -> list[str]:
     """Триггер без пары в справочнике своего канала (`D-12`)."""
     unmapped = set()
@@ -288,6 +303,7 @@ def check_rollout_rows(extract: Extract) -> list[str]:
     return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля или пусто", allow_empty=True)
 
 
+@both_exports
 def check_emotion_class(extract: Extract) -> list[str]:
     """Класс эмоции разметки — из списка (`J-347`): незнакомый класс — ошибка строки, а не молчаливый пропуск."""
     problems = [f"{rating.sheet}:{rating.row}: незнакомый класс эмоции" for rating in extract.ratings if rating.emotion_unknown]
@@ -774,6 +790,7 @@ def check_verbatim(extract: Extract) -> list[str]:
     return problems
 
 
+@both_exports
 def check_device_os(extract: Extract) -> list[str]:
     """Таблица называет только эти коды; иной показался бы сырым и отдельным значением фильтра по ОС."""
     return [
@@ -904,13 +921,15 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (`J-347`)
     if any(rating.emotion_invalid for rating in extract.ratings):
         codes.append("import-emotion-invalid")
+    if extract.voc21:
+        codes += [code for code in import_warnings(extract.voc21, local=local) if code not in codes]
     known = {*extract.channels, *CHANNEL_ALIASES.values()}
     if any(row.channel not in known for row in extract.firings):
         codes.append("import-firings-channel")
     if local:
         for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
-            if check(extract):
+            if check(extract) and code not in codes:
                 codes.append(code)
     return codes
 

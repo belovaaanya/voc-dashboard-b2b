@@ -12,7 +12,7 @@ import { statusPanel } from '../components/status-panel.js';
 import { appendAll, element } from '../ui/dom.js';
 import { ruleCaption } from './digest.js';
 import { roleAvatar } from '../components/role-avatar.js';
-import { countGroupNode, forecastNode, leadNode, metaRowNode, pairNode, planToneValue, sufficiencyNode, valueNode } from './metric-card.js';
+import { countGroupNode, forecastNode, leadNode, metaRowNode, pairNode, planToneValue, sufficiencyNode } from './metric-card.js';
 
 /* Выбор перерисовывает плитки: фокус клавиатуры возвращается на выбранную */
 let refocusRole = null;
@@ -33,15 +33,11 @@ function feedbackNode(rows) {
 export const roleTile = (index) => (block, context) => {
   const role = ROLE_ORDER[index];
   const { state, setState, period, reference } = context;
-  const { match, rule, external } = roleRule(state.channel, role);
+  const { match, rule } = roleRule(role);
   block.setTitle(role);
   block.setHead({ marker: roleAvatar(role), note: ruleCaption(rule) });
   const selected = state.roleFocus === role;
   block.element.classList.toggle('inverse-card', selected);
-  if (external) {
-    block.setContent(valueNode(null));
-    return;
-  }
 
   const all = context.selectAllRoles();
   const rows = all.rows.filter(match);

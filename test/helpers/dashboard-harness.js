@@ -9,7 +9,7 @@ const SITE = path.join(ROOT, 'site');
 
 /** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` и `ratings` правят справочник и оценки фикстуры, `hostname` — хост страницы. */
 /* `search` — адрес при запуске; без него — «Главная» (роли канала) */
-export function installBrowser({ fixture = true, reference = (value) => value, ratings = (value) => value, hostname, search: initialSearch = '' } = {}) {
+export function installBrowser({ fixture = true, reference = (value) => value, ratings = (value) => value, ratings21 = null, voc21 = true, period21 = null, hostname, search: initialSearch = '' } = {}) {
   const document = installFakeDocument();
   const hosts = {};
   const host = (id, parent = document.body) => {
@@ -62,6 +62,9 @@ export function installBrowser({ fixture = true, reference = (value) => value, r
     Object.defineProperty(FakeElement.prototype, name, { get: () => 0, configurable: true });
   }
 
+  /* Обе выгрузки оценок с теми же строками, пока `ratings21` не правит вторую: страницы ролей с VOC 2.1 в фикстуре не пусты */
+  const withVoc21 = (manifest) => (!voc21 || manifest.period_21 ? manifest : { ...manifest, period_21: period21 ?? manifest.period,
+    files: [...manifest.files, ...manifest.files.filter(({ role }) => role === 'ratings' || role === 'verbatim').map((file) => ({ ...file, role: `${file.role}-21`, ...(ratings21 && file.role === 'ratings' ? { name: `${file.name}#21` } : {}) }))] });
   let search = initialSearch;
   /* На локальном хосте каркас опрашивает приложение (обновление, данные) долгими таймерами: они не держат процесс теста */
   if (hostname && !globalThis.setTimeout.unrefsLong) {
@@ -97,9 +100,9 @@ export function installBrowser({ fixture = true, reference = (value) => value, r
       /* Локальный сайт start.sh явно подтверждает режим разработчика (tools/local_server.py) */
       if (hostname && String(url) === 'api/developer') return { ok: true, status: 200, json: async () => ({ developer: true }) };
       const text = fixture && String(url).startsWith('data/') ? null
-        : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
-      const parse = () => (/\/reference\./.test(String(url)) ? reference(JSON.parse(text))
-        : /\/ratings\./.test(String(url)) ? ratings(JSON.parse(text)) : JSON.parse(text));
+        : await readFile(path.join(SITE, String(url).replace(/#21$/, '')), 'utf8').catch(() => null);
+      const parse = () => (/manifest\.json$/.test(String(url)) ? withVoc21(JSON.parse(text)) : /\/reference\./.test(String(url)) ? reference(JSON.parse(text))
+        : /#21$/.test(String(url)) ? ratings21(JSON.parse(text)) : /\/ratings\./.test(String(url)) ? ratings(JSON.parse(text)) : JSON.parse(text));
       return { ok: text !== null, status: text === null ? 404 : 200, json: async () => parse() };
     },
   });

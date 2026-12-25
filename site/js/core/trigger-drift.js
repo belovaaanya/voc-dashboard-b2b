@@ -6,7 +6,7 @@
 import { VERSION_CHANNEL, VERSION_CUT, numberedVersionKey, offersVersions, splitVersionKey } from './antidrivers.js';
 import { compareVersions, versionParts } from './calendar.js';
 import { earliestDate, shiftDay } from './dates.js';
-import { ROLE_ORDER, roleRule } from './digest.js';
+import { ROLE_ORDER } from './digest.js';
 import { DIMENSIONS } from './dimensions.js';
 import { wholeWeeks } from './long-decline.js';
 
@@ -24,13 +24,10 @@ export function driftCuts(rows, channel) {
 
 const productOf = DIMENSIONS.find(({ key }) => key === PRODUCT_CUT).values;
 
-/* Элементы оценки в разрезе: продукт — по справочнику операций, роль — по правилам «VOC ролей», версия — с номером и ОС */
+/* Элементы оценки в разрезе: продукт — по справочнику операций, роль — одна из четырёх «VOC ролей», версия — с номером и ОС */
 function keysOf(cut, { reference, channel }) {
   if (cut === PRODUCT_CUT) return (row) => productOf(row, reference);
-  if (cut === ROLE_CUT) {
-    const rules = ROLE_ORDER.map((role) => [role, roleRule(channel, role)]);
-    return (row) => rules.filter(([, { match }]) => match(row)).map(([role]) => role);
-  }
+  if (cut === ROLE_CUT) return ({ role }) => (ROLE_ORDER.includes(role) ? [role] : []);
   if (cut === VERSION_DRIFT_CUT) {
     if (channel !== VERSION_CHANNEL) return () => [];
     return (row) => {

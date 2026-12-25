@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_SCENARIOS, weightedVoc } from '../site/js/core/voc-weighted.js';
+import { NO_SCENARIOS, weightedProducts, weightedVoc } from '../site/js/core/voc-weighted.js';
 import { rating } from './helpers/ratings.js';
 
 /* Справочник АБМ: у продукта «Выписка» два сценария ДКО, «Экспорт выписки» — из двух триггеров */
@@ -184,7 +184,7 @@ test('вес сценария — все срабатывания его три�
   assert.equal(result.voc, 3, 'без срабатываний «Выписка Excel» было бы (10 × 5 + 40 × 1) / 50 = 1,8');
 });
 
-test('роль оценок и срабатываний — только по разметке роли, без правила сегментов дайджеста', () => {
+test('роль оценок и срабатываний — только по разметке роли, сегмент не важен', () => {
   const nib = { operations: { НИБ: { Платёж: { product: 'Платежи', scenario: 'Платёж' } } } };
   const ratings = [rated(5, ['Платёж'], { channel: 'НИБ', role: 'Фин.эксперт', segment: 'ММБ' }),
     rated(1, ['Платёж'], { channel: 'НИБ', role: null, segment: 'СБ' })];
@@ -213,4 +213,20 @@ test('сценарий из счётчика даёт вес триггеру б
 test('сценарий справочника важнее счётчика: вес и оценки триггера остаются в одной группе', () => {
   const renamed = paperFirings.map((row) => ({ ...row, scenario: 'Другое имя' }));
   assert.equal(calc(paperRatings, renamed).voc, calc(paperRatings, paperFirings).voc);
+});
+
+/* VOC 4,0; без «Выписки» (250 × 4 + 50 × 2 = 1100) — 2900 / 700, без «Платежей» — 1300 / 400, без «Входа» — 3800 / 900 */
+test('влияние продукта — VOC 2.1 минус VOC 2.1 без всех его сценариев', () => {
+  const products = weightedProducts(calc(paperRatings, paperFirings), paperRatings, { reference, channel: 'АБМ' });
+  const without = Object.fromEntries(products.map(({ key, vocWithout }) => [key, vocWithout]));
+  for (const [key, expected] of [['Платежи', 1300 / 400], ['Выписка', 2900 / 700], ['Вход', 3800 / 900]]) {
+    assert.ok(Math.abs(without[key] - expected) < 1e-9, key);
+    assert.ok(Math.abs(products.find((item) => item.key === key).influence - (4 - expected)) < 1e-9, key);
+  }
+});
+
+test('влияние: оценка двух сценариев продукта считается один раз; единственный продукт влияния не имеет', () => {
+  const ratings = [rated(4, ['Выписка PDF', 'Выписка экран'])];
+  const [only] = weightedProducts(calc(ratings, [firing('Выписка PDF', 10), firing('Выписка экран', 5)]), ratings, { reference, channel: 'АБМ' });
+  assert.deepEqual([only.key, only.mentions, only.influence], ['Выписка', 1, null]);
 });

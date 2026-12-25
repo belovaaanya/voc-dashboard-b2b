@@ -330,7 +330,7 @@ test('разрез «Продукты»: продукт — по справоч�
   assert.notEqual(triggerDrift(rows, { to: TO }), drift, 'кэш разделяет разрезы одного массива');
 });
 
-test('разрез «Роли»: правила «VOC ролей» канала — Фин.эксперт АБМ без роли в СБ и КИБ, Альфа-Босс АБМ вне выгрузки', () => {
+test('разрез «Роли»: четыре роли по разметке, оценки без роли — ни у одной', () => {
   const place = {
     Вход: { role: 'Предприниматель' },
     Платёж: { role: 'Бухгалтер' },
@@ -340,13 +340,8 @@ test('разрез «Роли»: правила «VOC ролей» канала 
   };
   const rows = withField(history(WEEKS, Object.keys(place), (trigger, index) => (trigger === 'Платёж' && index >= DROP_FROM ? POOR : STEADY)), (trigger) => place[trigger]);
   const abm = triggerDrift(rows, { to: TO, cut: ROLE_CUT, channel: 'АБМ' });
-  assert.deepEqual(abm.items.map(({ code }) => code).sort(), ['Бухгалтер', 'Предприниматель', 'Фин.эксперт']);
+  assert.deepEqual(abm.items.map(({ code }) => code).sort(), ['Альфа-Босс', 'Бухгалтер', 'Предприниматель']);
   assert.equal(abm.items.find(({ code }) => code === 'Бухгалтер').verdict, DOWN);
-  const fin = abm.items.find(({ code }) => code === 'Фин.эксперт');
-  assert.equal(fin.count, 40 * DRIFT_WEEKS, 'без роли вне СБ и КИБ — не Фин.эксперт');
-  /* В НИБ Альфа-Босс — оценки со своей ролью */
-  const nib = triggerDrift(rows.map((row) => ({ ...row, channel: 'НИБ' })), { to: TO, cut: ROLE_CUT, channel: 'НИБ' });
-  assert.ok(nib.items.some(({ code }) => code === 'Альфа-Босс'));
 });
 
 test('разрез «Версии»: база — ближайшая младшая версия той же ОС за оба квартала, а не свой прошлый квартал', () => {
