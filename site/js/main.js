@@ -858,12 +858,13 @@ function main() {
         showEmptyApp(hosts, cards, source.manifest);
         return;
       }
+      const shown21 = blockShown('voc-toggle', isDeveloperMode()) ? rows21 : null;
       startDashboard({
         hosts, cards, source, rows, reference,
         label: createLabels(reference),
         failed21,
-        voc21: rows21 && { rows: rows21, fallbackPeriod: defaultPeriod(source.manifest.period_21), manifestPeriod: source.manifest.period_21 },
-        channels: channelsOf(rows21 ? rows.concat(rows21) : rows),
+        voc21: shown21 && { rows: shown21, fallbackPeriod: defaultPeriod(source.manifest.period_21), manifestPeriod: source.manifest.period_21 },
+        channels: channelsOf(shown21 ? rows.concat(shown21) : rows),
         segments: metricSegments(),
         /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
         fallbackPeriod: defaultPeriod(source.manifest.period),
