@@ -4,6 +4,7 @@
   docs/blocks-digest.md. Чисел здесь не округляет никто, кроме отрисовки.
 */
 import { ignoredCauseKey } from './analytical-causes.js';
+import { inRole } from './calc/filters.js';
 import { CATEGORY_CUT, INFLUENCE_NEUTRAL, influenceOf } from './antidrivers.js';
 import { UNLABELLED, UNMAPPED, breakdown } from './breakdown.js';
 import { dashboardRows } from './cashback.js';
@@ -390,7 +391,7 @@ export const ROLE_SLOTS = ROLE_ORDER.length;
 const ROLE_CODES = { Предприниматель: 'ENTREPRENEUR', Бухгалтер: 'ACCOUNTANT', 'Альфа-Босс': 'ALFA_BOSS', 'Фин.эксперт': 'ALFA_STANDARD' };
 
 /** Правило роли: `match` — попадает ли оценка в плитку, `rule` — фразы подписи под названием. */
-export const roleRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']] });
+export const roleRule = (role) => ({ match: (row) => inRole(row, { role }), rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']] });
 
 /** Оценки периода вне четырёх плиток: роли по убыванию числа оценок, последней — `role: null`, оценки без роли. */
 function otherRoles(rows, measure) {

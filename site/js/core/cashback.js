@@ -1,4 +1,5 @@
 /** J-21, J-103: исключается целый факт, если хотя бы один триггер — подтверждение категорий кэшбека. */
+import { byCashbackSwitch } from './calc/filters.js';
 import { normalizeLabel } from './labels.js';
 
 const normalized = (value) => normalizeLabel(value, { yo: true });
@@ -21,11 +22,12 @@ export function dashboardRows(rows, state, reference) {
   if (saved && saved.reference === reference) return saved.rows;
   /* Триггеров сотни, оценок сотни тысяч: правило — один раз на триггер */
   const verdicts = new Map();
-  const excluded = (key) => {
+  const isCashback = (key) => {
     if (!verdicts.has(key)) verdicts.set(key, isCashbackTrigger(key, reference));
     return verdicts.get(key);
   };
-  const filtered = rows.filter((row) => !(row.operations ?? []).some(excluded));
+  const query = { includeCashback: false, isCashback };
+  const filtered = rows.filter((row) => byCashbackSwitch(row, query));
   cache.set(rows, { reference, rows: filtered });
   /* Шапка уже отфильтровала строки, а createSelector применяет правило ещё раз: повтор возвращает тот же массив */
   cache.set(filtered, { reference, rows: filtered });

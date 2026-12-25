@@ -20,6 +20,7 @@ const CALC_MODULES = [
   'impact.js',
   'sufficiency.js',
   'round.js',
+  'calc/formulas.js',
 ];
 
 const sourceOf = (module) =>
@@ -28,7 +29,7 @@ const sourceOf = (module) =>
 const FORMATTING = /\btoLocale\w*String\b|\bIntl\s*\.|\.toFixed\s*\(|\.toPrecision\s*\(/;
 /* Ядро целиком, кроме самих функций вывода: формата (D-20) и округления (D-21) */
 const OUTPUT_MODULES = ['format.js', 'round.js'];
-const CORE_MODULES = readdirSync(new URL('../site/js/core/', import.meta.url)).filter((name) => name.endsWith('.js') && !OUTPUT_MODULES.includes(name));
+const CORE_MODULES = readdirSync(new URL('../site/js/core/', import.meta.url), { recursive: true }).filter((name) => name.endsWith('.js') && !OUTPUT_MODULES.includes(name));
 const METHODOLOGY = /markEffect|mixEffect/;
 const ANY_IMPORT = /import\s(?:[^;]*?from\s*)?'([^']+)'/g;
 const ALLOWED_IMPORTS = CALC_MODULES.map((module) => `./${module}`);
@@ -43,7 +44,7 @@ function foreignImports(source) {
 test('AC-22 ядро SHOULD оставлять форматирование строк функции формата (D-20)', () => {
   const formatting = CORE_MODULES.filter((module) => FORMATTING.test(codeOnly(sourceOf(module))));
   assert.deepEqual(formatting, [], 'форматирование строк — дело core/format.js (D-20)');
-  assert.ok(CORE_MODULES.includes('calendar.js') && CORE_MODULES.length > CALC_MODULES.length, 'positive control: проверяется всё ядро');
+  assert.ok(CORE_MODULES.includes('calendar.js') && CORE_MODULES.includes('calc/filters.js') && CORE_MODULES.length > CALC_MODULES.length, 'positive control: проверяется всё ядро');
 
   for (const sample of ["value.toLocaleString('ru-RU')", 'new Intl.NumberFormat("ru")', 'Number((x / 10).toFixed(1))', 'date.toLocaleDateString()', 'x.toPrecision(3)']) {
     assert.equal(FORMATTING.test(codeOnly(sample)), true, `positive control: ${sample}`);
