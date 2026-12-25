@@ -114,7 +114,7 @@ async function loadFirings(source) {
   return expandFirings(file);
 }
 
-/* Оценки выгрузки VOC 2.1 — только если она загружена (data-model §3.9); null — на страницах ролей «Нет данных», не VOC 1.0 */
+/* Оценки выгрузки VOC 2.1 — только если она загружена (data-model §3.9); null — в VOC 2.1 на страницах ролей «Нет данных», не VOC 1.0 */
 async function loadRatings21(source) {
   if (!hasRole(source, 'ratings-21')) return null;
   const url = fileUrl(source, 'ratings-21');
