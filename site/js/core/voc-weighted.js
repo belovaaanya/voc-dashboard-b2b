@@ -5,7 +5,7 @@
 
 import { recentCache } from './recent.js';
 
-/* `vocVersion` в состоянии; у VOC 2.1 — и `voc` записи плана. Роли считаются по VOC 2.1, VOC 1.0 — выбор разработчика (`voc=1.0` в URL) */
+/* `vocVersion` в состоянии; у VOC 2.1 — и `voc` записи плана. Роли считаются по VOC 1.0, VOC 2.1 — выбор разработчика (`voc=2.1` в URL) */
 export const VOC_21 = '2.1';
 export const VOC_10 = '1.0';
 

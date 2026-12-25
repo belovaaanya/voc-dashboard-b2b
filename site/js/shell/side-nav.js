@@ -240,11 +240,11 @@ export function viewModeControl(onChange) {
   в свёрнутом меню остаётся дорожка, название и состояние — в подсказке
 */
 function versionControl({ vocVersion, onVersionChange }) {
-  const weighted = vocVersion !== VOC_10;
+  const weighted = vocVersion === VOC_21;
   const item = switchControl({ label: 'VOC 2.1', checked: weighted, action: 'voc-version', onChange: (on) => onVersionChange?.(on ? VOC_21 : VOC_10), labelClass: 'side-nav__label' });
   item.classList.add('side-nav__version');
   item.dataset.navTitle = weighted ? 'VOC 2.1 включён' : 'VOC 2.1 выключен';
-  item.dataset.navHint = 'VOC сценариев по числу срабатываний. Выключен — VOC 1.0, средняя оценка. Продакты переключатель не видят: у них всегда VOC 2.1';
+  item.dataset.navHint = 'VOC сценариев по числу срабатываний. Выключен — VOC 1.0, средняя оценка. Продакты переключатель не видят: у них всегда VOC 1.0';
   return item;
 }
 
