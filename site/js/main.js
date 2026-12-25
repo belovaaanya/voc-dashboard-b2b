@@ -171,7 +171,7 @@ function pageStatusTag(page) {
   по отпусканию. `ready` — то же, пока расчёта нет в кэше (docs/ui-shell.md#скорость)
 */
 const waits = (spec, context, acting) => (spec.heavy && !acting) || (spec.ready && !spec.ready(context));
-/* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
+/* Оценки канала; кэш по массиву: от выгрузки — для дайджеста (и без поправки кэшбека), от `allRoles` — для базы дельт шапки */
 const channelRowsCache = new WeakMap();
 function channelRowsOf(rows, channel) {
   const saved = channelRowsCache.get(rows);
@@ -470,7 +470,7 @@ function renderPageHeader(env, context) {
     dataError: source.dataError,
     rowsInSlice: context.slice.length,
     /* J-65: база дельт карточек метрик — одна строка шапки вместо подписи в каждой карточке */
-    comparedTo: viewOf(state.page) === DEFAULT_PAGE ? metricsBase(context.previousPeriod, context.allRoles) : null,
+    comparedTo: viewOf(state.page) === DEFAULT_PAGE ? metricsBase(context.previousPeriod, channelRowsOf(context.allRoles, state.channel)) : null,
     onChannelChange,
     /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
     onPeriodChange: (nextPeriod) =>
