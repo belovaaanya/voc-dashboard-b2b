@@ -31,12 +31,18 @@ function setTone(block, direction) {
   else delete card.dataset.conclusionTone;
 }
 
+/* Чьи числа в подсказке: канала или среза уже него — фильтрами и ролью страницы */
+function scopeOf({ channel, filters, roleFocus }) {
+  const sliced = Object.values(filters ?? {}).some(values => values?.length);
+  if (!roleFocus) return `${sliced ? 'выбранный срез канала' : 'канал'} ${channel ?? ''}`;
+  return `${sliced ? 'выбранный срез роли' : 'роль'} ${roleFocus}, канал ${channel ?? ''}`;
+}
+
 function factorLines(factor, context) {
   const before = context.previousPeriod;
   const previous = before ? formatDateRange(before.from, before.to) : 'предыдущий аналогичный период';
-  const scope = Object.values(context.state.filters ?? {}).some(values => values?.length) ? 'выбранный срез канала' : 'канал';
   return [factor.caption ? `${factor.caption}: ${factor.name}` : factor.name,
-    `Вклад в ΔVOC: ${formatImpact(roundImpact(factor.impact))} (${scope} ${context.state.channel ?? ''})`,
+    `Вклад в ΔVOC: ${formatImpact(roundImpact(factor.impact))} (${scopeOf(context.state)})`,
     `Оценок: ${formatCount(factor.ratings)} (было ${formatCount(factor.previousRatings)})`,
     `VOC параметра: ${formatVoc(factor.voc)} (было ${formatVoc(factor.previousVoc)})`,
     `Эффект оценок: ${formatImpact(roundImpact(factor.markEffect))}; структуры: ${formatImpact(roundImpact(factor.mixEffect))}`,
