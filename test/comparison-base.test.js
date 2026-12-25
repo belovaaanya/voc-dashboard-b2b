@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { FakeElement, installFakeDocument, readableText } from './fake-dom.js';
+import { startDashboard } from './helpers/dashboard-harness.js';
 import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
@@ -51,9 +52,9 @@ test('CMP-2 J-65: база — по оценкам канала за прошл�
   assert.deepEqual(metricsBase(APRIL, channelRows), { ...APRIL, from: '2026-04-10' }, 'КИБ без прошлых оценок, но у канала они есть — база остаётся, не шире данных');
   assert.equal(metricsBase(APRIL, [rating({ appeal_date: '2026-05-10' })]), null, 'у канала нет прошлых оценок — нет и дельт, нет и базы');
   assert.equal(metricsBase(null, channelRows), null);
-  /* `allRoles` — оценки до сужения ролью «Ролей 2»: база одна на все плитки */
+  /* Оценки канала из `allRoles` — до сужения ролью: база одна на все плитки */
   /* Строка базы — только у вида главной (главная и «Для аналитика»): на других страницах карточек метрик нет */
-  assert.match(read('site/js/main.js'), /comparedTo: viewOf\(state\.page\) === DEFAULT_PAGE \? metricsBase\(context\.previousPeriod, context\.allRoles\) : null/);
+  assert.match(read('site/js/main.js'), /comparedTo: viewOf\(state\.page\) === DEFAULT_PAGE \? metricsBase\(context\.previousPeriod, channelRowsOf\(context\.allRoles, state\.channel\)\) : null/);
 });
 
 test('CMP-2 J-65: карточки не подписывают базу сами, дельта при этом есть', () => {
@@ -104,4 +105,33 @@ test('CMP-4 кнопка таймлайна называет действие: �
   assert.equal(button.disabled, false);
   const shared = chartTimeline({ rows: [], periodControl: { local: false }, select() { throw new Error('select must not run'); } });
   assert.equal(shared.node.querySelector('.chart-timeline__reset').disabled, true, 'общий период — возвращать нечего');
+});
+
+/* Последним в файле: startDashboard заменяет document и остальные globals */
+test('CMP-2 J-65: каналы начинаются в разные даты — база в шапке по оценкам выбранного канала, а не роли', async () => {
+  const on = (channel, date, role) => rating({ channel, appeal_date: date, role });
+  const rows = [
+    on('АБМ', '2026-03-10', 'Предприниматель'), on('АБМ', '2026-04-01', 'Бухгалтер'), on('АБМ', '2026-05-10', 'Бухгалтер'),
+    on('НИБ', '2026-04-20', 'Предприниматель'), on('НИБ', '2026-04-25', 'Бухгалтер'), on('НИБ', '2026-05-10', 'Бухгалтер'),
+  ];
+  /* «Роли 2» отложена (`OFF` в core/features.js): тест включает её */
+  const { DEV, PAGE_STATUS } = await import('../site/js/core/features.js');
+  PAGE_STATUS.roles2 = DEV;
+  const { document, go, search, settle } = await startDashboard({ hostname: 'localhost', ratings: () => rows });
+  const lineOn = async (page, channel, month, last) => {
+    go(`?page=${page}&channel=${channel}&preset=custom&from=2026-${month}-01&to=2026-${month}-${last}`);
+    await settle();
+    assert.equal(document.body.querySelectorAll('.state--error').length, 0);
+    assert.equal(new URLSearchParams(search()).get('page'), page, 'positive control: открыта эта страница');
+    assert.ok(document.getElementById('header').textContent.includes(channel), 'positive control: шапка нарисована');
+    const line = document.getElementById('page-meta').querySelector('.shell-head__compared');
+    return line && line.textContent.replace(/\s/g, ' ');
+  };
+  for (const [page, where] of [['voc', 'карточках метрик'], ['role-accountant', 'карточках метрик'], ['roles2', 'плитках ролей']]) {
+    const base = (from, to) => `Дельта в ${where} — от ${from} к ${to}`;
+    assert.equal(await lineOn(page, 'АБМ', '05', 31), base('31.03–30.04.26', '01.05–31.05.26'), page);
+    assert.equal(await lineOn(page, 'НИБ', '05', 31), base('20.04–30.04.26', '01.05–31.05.26'), `${page}: с первой оценки канала, не роли и не соседнего канала`);
+    assert.equal(await lineOn(page, 'АБМ', '04', 30), base('10.03–31.03.26', '01.04–30.04.26'), page);
+    assert.equal(await lineOn(page, 'НИБ', '04', 30), null, `${page}: у канала нет оценок за прошлый период — нет строки`);
+  }
 });
