@@ -1,0 +1,40 @@
+/* Страница «VOC 1.0 и 2.1» — docs/blocks-voc-compare.md */
+
+.voc-compare {
+  /* Под «300 559 срабатываний» колонкам чисел нужно больше места, чем в «Где разница» */
+  --gap-table-name: 22%;
+  --gap-table-chart: 30%;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.voc-compare__caption {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.voc-compare__channel {
+  color: var(--color-text-strong);
+  font: var(--type-cause);
+  letter-spacing: var(--tracking-cause);
+}
+
+.voc-compare__paging {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.voc-compare__paging:empty {
+  display: none;
+}
+
+/* Прочих ролей в выгрузке может быть много: переключатель переносится, а не раздвигает карточку */
+.voc-compare__roles {
+  flex-wrap: wrap;
+  align-self: flex-start;
+}

@@ -11,6 +11,10 @@ test('без выгрузки VOC 2.1: «Главная» и страница р
   await settle();
   assert.match(text(), /Не загружены оценки для VOC 2\.1: страница появится/);
   assert.equal(document.querySelectorAll('.state--error').length, 0);
+  go('?page=voc-compare');
+  await settle();
+  assert.match(text(), /VOC 1\.0 и 2\.1/);
+  assert.match(text(), /Не загружены оценки для VOC 2\.1/, 'сверка: сторона VOC 2.1 пуста с причиной');
   go('?page=voc&voc=2.1');
   await settle();
   assert.match(text(), /На этой странице VOC 1\.0/);

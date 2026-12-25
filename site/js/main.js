@@ -31,13 +31,14 @@ import { incidentRule, renderIncidentRules } from './blocks/incident-rules.js';
 import { renderRatingPath } from './blocks/rating-path.js';
 import { renderTriggerDrift } from './blocks/trigger-drift.js';
 import { renderFeatureRollouts } from './blocks/feature-rollouts.js';
+import { renderCompareCategories, renderCompareRoles, renderCompareTriggers } from './blocks/voc-compare.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
 import { syncSnow } from './shell/snow.js';
 import { lastRatingDates, localToday } from './core/freshness.js';
 import { tag } from './components/tag.js';
-import { NO_EXPORT, VOC_21, weightedMeasure } from './core/voc-weighted.js';
+import { FAILED_EXPORT, NO_EXPORT, VOC_21, weightedMeasure } from './core/voc-weighted.js';
 import { bindShortWords } from './core/format.js';
 import { element } from './ui/dom.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
@@ -61,7 +62,7 @@ import { ROLE_SLOTS } from './core/digest.js';
 import { roleSwitch } from './shell/role-switch.js';
 import { DECLINE_RULE, DROP_RULE, PLAN_RULE, SERIES_RULE } from './core/incident-rules.js';
 import { groupStep, isAutoStep } from './state/group-step.js';
-import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, ROLE_FOCUS_PAGE, ROLE_PAGES, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
+import { ANALYST_PAGE, COMPARE_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, ROLE_FOCUS_PAGE, ROLE_PAGES, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, pageChannel, resolveState } from './state/resolve-state.js';
 import { validateVerbatim } from './core/verbatim.js';
 import { validatePins } from './core/rollout.js';
@@ -118,6 +119,10 @@ const BLOCKS = [
   { id: 'incident-drop', title: 'Снижение к своему уровню', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DROP_RULE), page: 'incidents' },
   { id: 'incident-decline', title: 'Затяжное снижение', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DECLINE_RULE), page: 'incidents' },
   { id: 'feature-rollouts', title: 'Раскатки фич по версиям', host: 'features', modifier: 'card--feature-rollouts', render: renderFeatureRollouts, page: 'features' },
+  /* «VOC 1.0 и 2.1»: сверка версий слева направо — каналы и роли, триггеры, категории негатива */
+  { id: 'compare-roles', title: 'Каналы и роли', host: 'voc-compare', modifier: 'card--compare-roles', render: renderCompareRoles, page: COMPARE_PAGE, heavy: true },
+  { id: 'compare-triggers', title: 'Триггеры', host: 'voc-compare', modifier: 'card--compare-triggers', render: renderCompareTriggers, page: COMPARE_PAGE, heavy: true },
+  { id: 'compare-categories', title: 'Категории негатива', host: 'voc-compare', modifier: 'card--compare-categories', render: renderCompareCategories, page: COMPARE_PAGE, heavy: true },
 ];
 /*
   J-?: видимый заголовок главной — «Для продакта», в паре с «Для аналитика»: «Главная» на главной ничего не различала.
@@ -255,7 +260,7 @@ function groupFromSlot(spec) {
 
 
 const HOST_IDS = ['page-title', 'header', 'page-meta', 'metrics', 'main', 'rail-main', 'drivers', 'problems', 'analyst-top', 'full',
-  'digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout', 'features'];
+  'digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout', 'features', 'voc-compare'];
 
 function pageHosts() {
   const hosts = Object.fromEntries(HOST_IDS.map((id) => [id, document.getElementById(id)]));
@@ -358,6 +363,10 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions, expo
     /* Оценки и границы дат выгрузки страницы: у VOC 2.1 она своя */
     exportRows,
     exportPeriod,
+    /* Оценки выгрузки VOC 2.1 на любой странице — для сверки версий; null — не загружена (`failed21` — не получена) */
+    rows21: env.voc21?.rows ?? null,
+    failed21: env.failed21,
+    exportPeriod21: env.voc21?.manifestPeriod ?? null,
     /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса в оценку»; без фильтров среза, нет листа — [] */
     audience: env.reference?.audience ?? [],
     /* J-?: с какого месяца канал размечен по эмоциям («YYYY-MM» или null) — блок подписывает, если период шире */
@@ -418,10 +427,10 @@ function openPage(state, setState, page) {
 /* VOC 2.1 определён только для роли: страница по всем ролям говорит, что на ней VOC 1.0; страница роли без выгрузки — почему пуста */
 function vocNotice({ state, channelRows }, failed21) {
   if (state.weighted && ROLE_PAGES[state.page] && !channelRows.length) {
-    return element('span', 'shell-head__compared', bindShortWords(failed21 ? 'Не удалось получить оценки для VOC 2.1 — обновите страницу'
+    return element('span', 'shell-head__compared', bindShortWords(failed21 ? `${FAILED_EXPORT} — обновите страницу`
       : `${NO_EXPORT}: страница появится, когда загрузят выгрузку`));
   }
-  if (state.vocVersion !== VOC_21 || state.weighted || state.page === 'features') return null;
+  if (state.vocVersion !== VOC_21 || state.weighted || state.page === 'features' || state.page === COMPARE_PAGE) return null;
   return element('span', 'shell-head__compared', bindShortWords('На этой странице VOC 1.0: VOC 2.1 считается только по ролям — на «Главной» и страницах ролей'));
 }
 
@@ -436,6 +445,8 @@ function renderPageHeader(env, context) {
     /* J-168: на странице ролей фильтры и база дельт не действуют — в шапке канал, период, сегмент, ОС и «С кэшбеком» */
     slim: state.page === 'roles',
     channelOnly: state.page === 'incidents' || state.page === 'features',
+    /* Сверка версий: срез — канал и период, фильтры сузили бы VOC 1.0 и не тронули бы веса VOC 2.1 */
+    unfiltered: state.page === COMPARE_PAGE,
     pageChannel: pageChannel(state.page, channels),
     periodOnly: state.page === ROLE_FOCUS_PAGE,
     /* Заголовок страницы — имя пункта меню с меткой статуса страницы на каждой странице; второго заголовка у первой карточки нет */

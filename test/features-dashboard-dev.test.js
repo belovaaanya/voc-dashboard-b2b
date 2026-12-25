@@ -14,7 +14,7 @@ const navPages = () => document.getElementById('side-nav').querySelectorAll('.si
 const pageParam = () => new URLSearchParams(search()).get('page');
 const marks = () => document.body.querySelectorAll('.shell-head__heading').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
 const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout'];
-const DEVELOPER_PAGES = ['digest', 'voc', 'analyst', 'incidents'];
+const DEVELOPER_PAGES = ['digest', 'voc', 'analyst', 'incidents', 'voc-compare'];
 
 test('меню: продакт видит «Главную», страницы ролей, «Раскатки АБМ» и «Сравнение выборок»; остальное — в режиме разработчика', () => {
   assert.deepEqual(navPages(), DEVELOPER ? [...PRODUCT_PAGES, ...DEVELOPER_PAGES] : PRODUCT_PAGES);

@@ -39,8 +39,10 @@ export const ROLE_PAGES = {
   'role-finexpert': 'Фин.эксперт',
   'role-boss': 'Альфа-Босс',
 };
+/* Сверка VOC 1.0 и VOC 2.1 — только режим разработчика (docs/blocks-voc-compare.md) */
+export const COMPARE_PAGE = 'voc-compare';
 /* J-151: страницы дашборда — пункты меню */
-export const PAGES = ['roles', ...Object.keys(ROLE_PAGES), 'voc', 'analyst', 'roles2', 'rollout', 'features', 'digest', 'incidents'];
+export const PAGES = ['roles', ...Object.keys(ROLE_PAGES), 'voc', 'analyst', 'roles2', 'rollout', 'features', 'digest', 'incidents', COMPARE_PAGE];
 /* Вид главной: блоки метрик, динамики и проблем; на нём стоят «Для аналитика», «Роли 2» и страницы ролей */
 export const DEFAULT_PAGE = 'voc';
 /* «Главная» продактов — страница ролей канала; адрес без `page` открывает её */

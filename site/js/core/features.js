@@ -26,6 +26,7 @@ export const PAGE_STATUS = {
   analyst: DEV,
   roles2: OFF,
   incidents: DEV,
+  'voc-compare': DEV,
 };
 
 /* Каждый блок реестра и отдельный срез внутри блока; без строки — «в разработке»: новое не видно продактам, пока его не согласовали */
@@ -74,6 +75,9 @@ export const BLOCK_STATUS = {
   'incident-decline': PROD,
   'feature-rollouts': PROD,
   'voc-toggle': DEV,
+  'compare-roles': DEV,
+  'compare-triggers': DEV,
+  'compare-categories': DEV,
 };
 
 export const pageStatus = (page) => PAGE_STATUS[page] ?? DEV;

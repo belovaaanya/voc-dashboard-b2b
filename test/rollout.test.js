@@ -16,7 +16,7 @@ const { currentRollout, listRollouts, removeRollout, saveRollout } = await impor
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
 const { createBlock } = await import('../site/js/shell/block.js');
 const { renderRollout, renderRolloutCompare, renderRolloutCuts, renderRolloutDynamics } = await import('../site/js/blocks/rollout.js');
-const { gapNode } = await import('../site/js/blocks/rollout-charts.js');
+const { gapNode } = await import('../site/js/components/gap-table.js');
 
 /* `marks` — оценки клиентов с пинами start, start + 1, …; пин хранится с ведущими нулями, как в выгрузке */
 function group(marks, start, overrides = {}) {
@@ -462,16 +462,16 @@ test('полоска строки: точки групп, ореол и тон �
   assert.deepEqual(points(draw(4, 5)), ['ring tone--quiet', 'tone--quiet']);
   assert.deepEqual(points(draw(5, 4, 'positive')), ['ring tone--quiet', 'halo tone--positive']);
   assert.deepEqual(points(draw(4, 5, 'negative')), ['ring tone--quiet', 'halo tone--negative']);
-  const near = (node) => node.classList.contains('rollout-gap--near');
+  const near = (node) => node.classList.contains('gap-strip--near');
   assert.deepEqual([near(draw(4.5, 4.5)), near(draw(4.5, 4.51)), near(draw(4.5, 4.6)), near(draw(4.5, 4.515)), near(draw(4.5, 4.515, 'positive'))], [true, true, false, false, true]);
   const place = (node, name) => Number.parseFloat(node.style.getPropertyValue(name));
   for (const [left, right] of [[4, 5], [5, 4]]) {
     const node = draw(left, right);
     const bar = node.querySelector('.glass-bar');
-    assert.deepEqual([place(bar, '--rollout-from'), place(bar, '--rollout-to')], [scale.at(4), scale.at(5)]);
-    assert.deepEqual(['inside', 'outside'].map((key) => place(node.querySelector(`.rollout-gap__point--${key}`), '--rollout-at')), [scale.at(left), scale.at(right)]);
+    assert.deepEqual([place(bar, '--gap-from'), place(bar, '--gap-to')], [scale.at(4), scale.at(5)]);
+    assert.deepEqual(['inside', 'outside'].map((key) => place(node.querySelector(`.gap-strip__point--${key}`), '--gap-at')), [scale.at(left), scale.at(right)]);
   }
-  const tint = (node) => node.querySelector('.rollout-gap__tint')?.getAttribute('class').match(/--(start|end) tone--\w+/)[0] ?? null;
+  const tint = (node) => node.querySelector('.gap-strip__tint')?.getAttribute('class').match(/--(start|end) tone--\w+/)[0] ?? null;
   assert.deepEqual([tint(draw(4, 5)), tint(draw(4, 5, 'negative')), tint(draw(5, 4, 'positive'))], [null, '--start tone--negative', '--end tone--positive']);
   for (const [node, left] of [[draw(4, null), 'tone--quiet'], [draw(null, 4), 'ring tone--quiet']]) {
     assert.deepEqual(points(node), [left]);
@@ -539,7 +539,7 @@ test('«Где разница»: рост доли жалоб — красный
   });
   block.element.querySelectorAll('.segmented__tab')[3].click();
   assert.match(textOf(block.element), /Тарифы.*Поиск.*Сервис/);
-  const tones = block.element.querySelectorAll('.rollout-gap__point--inside').map((point) => point.getAttribute('class').match(/tone--\w+/)[0]);
+  const tones = block.element.querySelectorAll('.gap-strip__point--inside').map((point) => point.getAttribute('class').match(/tone--\w+/)[0]);
   assert.deepEqual(tones, ['tone--negative', 'tone--quiet', 'tone--positive']);
   block.element.querySelectorAll('.segmented__tab')[0].click();
   removeRollout(id);

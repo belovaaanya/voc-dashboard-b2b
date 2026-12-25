@@ -20,7 +20,7 @@ import { switchControl } from '../components/switch.js';
 import { VOC_10, VOC_21 } from '../core/voc-weighted.js';
 import { tag } from '../components/tag.js';
 import { roleAvatar } from '../components/role-avatar.js';
-import { HOME_PAGE, ROLE_PAGES } from '../state/url-state.js';
+import { COMPARE_PAGE, HOME_PAGE, ROLE_PAGES } from '../state/url-state.js';
 import { pageLink } from './page-link.js';
 
 export { pageHref } from './page-link.js';
@@ -58,6 +58,7 @@ export const SECTIONS = [
   { id: 'analyst', label: 'Для аналитика', icon: 'analyst', hint: 'Главная с продвинутыми режимами: урон, влияние, все типы событий и колонки' },
   { id: 'roles2', label: 'Роли 2', icon: 'users', hint: 'Выбранная роль: динамика, события, ключевые срезы и проблемы' },
   { id: 'incidents', label: 'Подбор инцидентов', icon: 'sliders', hint: 'Пороги правил на всей выгрузке: сколько инцидентов даст каждое' },
+  { id: COMPARE_PAGE, label: 'VOC 1.0 и 2.1', icon: 'compare', hint: 'Сверка двух версий VOC: каналы, роли, триггеры и категории негатива' },
 ];
 
 const root = () => globalThis.document?.documentElement ?? null;
@@ -157,7 +158,7 @@ function dataPanel({ manifest, source, dataError, rowsInSlice, page, lastRatings
     ...freshnessLines(lastRatings, today, source === SOURCE_FIXTURE),
     { text: `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}` },
     /* У дайджеста и подбора инцидентов среза нет — число по периоду шапки спорило бы с содержимым страницы */
-    ...(['digest', 'incidents'].includes(page) ? [] : [{ text: `Оценок в срезе: ${formatCount(rowsInSlice)}` }]),
+    ...(['digest', 'incidents', COMPARE_PAGE].includes(page) ? [] : [{ text: `Оценок в срезе: ${formatCount(rowsInSlice)}` }]),
   ];
   const panel = element('section', 'side-nav__data');
   panel.setAttribute('aria-label', 'Данные выгрузки');

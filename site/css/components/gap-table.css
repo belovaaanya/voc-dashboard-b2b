@@ -1,0 +1,136 @@
+/* Таблица сравнения двух величин со стеклянной полоской — docs/ui-library.md */
+
+.gap-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--color-text-strong);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+}
+
+.gap-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  text-align: end;
+  vertical-align: middle;
+}
+
+.gap-table :is(th, td):first-child {
+  width: var(--gap-table-name, 26%);
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.gap-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.gap-table .gap-table__chart {
+  width: var(--gap-table-chart, 38%);
+  padding-inline: var(--space-6);
+}
+
+.gap-table thead :is(th, td) {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+.gap-table tbody :is(th, td) {
+  border-block-start: var(--hairline) solid var(--color-card-divider);
+}
+
+.gap-table tbody th {
+  color: var(--color-text-list);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+  overflow-wrap: anywhere;
+}
+
+.gap-table__value,
+.gap-table__note {
+  display: block;
+}
+
+.gap-table__note,
+.gap-table__empty {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.gap-table__note {
+  white-space: nowrap;
+}
+
+.gap-table__scale {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Полоска от величины до величины по общей шкале таблицы, на концах — точки величин */
+.gap-strip {
+  position: relative;
+  display: block;
+  height: var(--space-5);
+}
+
+.gap-strip__bar,
+.gap-strip__point {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+}
+
+.gap-strip__bar {
+  inset-inline: var(--gap-from) calc(100% - var(--gap-to));
+}
+
+.gap-strip__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.gap-strip__point {
+  inset-inline-start: var(--gap-at);
+  translate: -50% -50%;
+}
+
+/* Тон неслучайной разницы — от сплошной точки цветом её ореола, к середине полоски гаснет; дальше серая полоска как есть */
+.gap-strip__tint {
+  --gap-tint-from: color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to right, var(--gap-tint-from), transparent 50%);
+}
+
+.gap-strip__tint--end {
+  background: linear-gradient(to left, var(--gap-tint-from), transparent 50%);
+}
+
+/* Точки почти совпали: кольцо шире, чтобы сплошная точка его не закрыла */
+.gap-strip--near .gap-strip__point--outside {
+  width: calc(var(--status-dot-size) + var(--space-2));
+  height: calc(var(--status-dot-size) + var(--space-2));
+}
+
+/* Ноль шкалы влияния: слева от него элемент тянет VOC вниз */
+.gap-strip__zero {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--gap-at);
+  width: var(--hairline);
+  background: var(--color-border-strong);
+}
+
+.gap-table .gap-table__nested th {
+  padding-inline-start: var(--space-5);
+}
+
+.gap-table .gap-table__note--wrap {
+  white-space: normal;
+}
