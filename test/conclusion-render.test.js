@@ -46,6 +46,20 @@ test('J-12 VOC снизился — одна главная причина: ан
   assert.equal(down.head.ai, false);
 });
 
+test('Подсказка вывода называет, чьи это числа: канал, выбранный срез, роль страницы', () => {
+  const scopeOf = ({ filters = {}, roleFocus } = {}) => {
+    const ctx = context(dataset({ A: 4, B: 1 }), filters);
+    if (roleFocus) ctx.state.roleFocus = roleFocus;
+    return render(ctx).content.getAttribute('aria-description').match(/Вклад в ΔVOC: \S+ \((.+?)\)/)[1];
+  };
+  /* Фильтр по обоим сегментам не меняет срез: кандидаты те же, а подпись — уже «срез» */
+  const filters = { segment: ['A', 'B'] };
+  assert.equal(scopeOf(), 'канал АБМ');
+  assert.equal(scopeOf({ filters }), 'выбранный срез канала АБМ');
+  assert.equal(scopeOf({ roleFocus: 'Бухгалтер' }), 'роль Бухгалтер, канал АБМ');
+  assert.equal(scopeOf({ filters, roleFocus: 'Бухгалтер' }), 'выбранный срез роли Бухгалтер, канал АБМ');
+});
+
 test('J-12 VOC вырос — драйвер и зелёная карточка; без изменений — сильнейший фактор и нейтральная', () => {
   const up = render(context(dataset({ A: 5, B: 2 })));
   assert.match(up.content.textContent, /VOC вырос — драйвер · Триггер/);
