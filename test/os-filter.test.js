@@ -2,14 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { channelDimensions, DIMENSIONS, osName, servableFilters } from '../site/js/core/dimensions.js';
-import { planFor } from '../site/js/core/plan.js';
 import { createSelector } from '../site/js/state/selection.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
 import { rating } from './helpers/ratings.js';
 
 const OS = DIMENSIONS.find(({ key }) => key === 'os');
 const MAY = { from: '2026-05-01', to: '2026-05-31' };
-const PLANS = [{ channel: 'АБМ', segment: null, period_from: MAY.from, period_to: MAY.to, min: 4.8, max: 4.9 }];
 
 const rows = () => [
   rating({ channel: 'АБМ', device_os: 'and', mark: 1 }),
@@ -47,11 +45,6 @@ test('R-40 ОС filter SHOULD narrow the slice with OR inside the dimension and 
   const { rows: slice } = createSelector({ rows: rows(), state, period: MAY, dimensions, reference: null })();
   assert.deepEqual(slice.map(({ device_os: os }) => os), ['and', 'ios']);
   assert.deepEqual(readState(toSearch({ ...state, ...MAY })).filters, { os: ['Android', 'iOS'] });
-});
-
-test('R-40 ОС filter SHOULD retain the channel corridor (J-14)', () => {
-  assert.ok(planFor(PLANS, { channel: 'АБМ', ...MAY, filters: {} }), 'positive control: the channel corridor exists');
-  assert.equal(planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), PLANS[0]);
 });
 
 test('R-40 a selected value missing from the new channel SHOULD be dropped, not hidden from the popover', () => {

@@ -4,13 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/conclusion.css');
-
-function assertSummaryRenderer(main) {
-  assert.match(main, /import \{ (?:[\w]+, )*renderConclusion(?:, [\w]+)* \} from '\.\/blocks\/conclusion\.js';/);
-  assert.match(main, /id: 'summary'.*modifier: 'card--summary[ '].*render: renderConclusion/);
-}
 
 /* Тон направления — атрибут карточки и слой под содержимым, цвет — доля токена тона, а не литерал (C-02, J-67) */
 function assertToneComposition(source, css) {
@@ -19,14 +13,6 @@ function assertToneComposition(source, css) {
   assert.match(css, /--summary-mid:\s*color-mix\(in srgb, var\(--summary-tone\) var\(--summary-glow-mid\)/, 'снижение и нейтральный — доля токена тона');
   assert.match(css, /data-conclusion-tone='negative'[^}]*--summary-tone:\s*var\(--color-negative\)/s);
 }
-
-test('SUM-4 summary placeholder SHOULD be replaced by a registered renderer', () => {
-  assertSummaryRenderer(MAIN);
-});
-
-test('SUM-4 positive control: missing renderer MUST fail the registry guard', () => {
-  assert.throws(() => assertSummaryRenderer(MAIN.replace(/render: renderConclusion/, 'render: missing')));
-});
 
 test('SUM-5 renderer SHOULD use one candidate pool for the computed and the LLM conclusion', () => {
   const source = read('site/js/blocks/conclusion.js');

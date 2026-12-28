@@ -34,18 +34,6 @@ test('AC-1 resolvePreset month WHEN last day of May SHOULD be a complete calenda
   });
 });
 
-test('AC-2 previousPeriod WHEN complete calendar month SHOULD return the whole previous month', () => {
-  const previous = previousPeriod(resolvePreset('month', '2026-05-31'));
-
-  assert.deepEqual(range(previous), { from: '2026-04-01', to: '2026-04-30' });
-});
-
-test('AC-3 previousPeriod WHEN partial month SHOULD take the whole previous month (J-85)', () => {
-  const previous = previousPeriod(resolvePreset('month', '2026-05-10'));
-
-  assert.deepEqual(range(previous), { from: '2026-04-01', to: '2026-04-30' });
-});
-
 test('AC-4 previousPeriod WHEN partial period SHOULD be complete for every preset (J-85)', () => {
   for (const preset of PRESETS) {
     const current = resolvePreset(preset, '2026-05-10');
@@ -176,6 +164,7 @@ test('previousPeriod WHEN the current period is partial SHOULD chain through who
   const april = previousPeriod(may);
 
   assert.equal(april.complete, true);
+  assert.deepEqual(range(april), { from: '2026-04-01', to: '2026-04-30' });
   assert.deepEqual(range(previousPeriod(april)), { from: '2026-03-01', to: '2026-03-31' });
 });
 

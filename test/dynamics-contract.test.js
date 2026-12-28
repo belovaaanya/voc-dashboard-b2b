@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
 const CSS = read('site/css/blocks/dynamics.css');
 const TOOLTIP = read('site/js/components/chart-tooltip.js');
@@ -27,11 +26,6 @@ test('J-15 positive control: линия участками с clip-маскам�
 });
 
 const previousLineIsDotted = (css) => assert.match(css, /\.chart-line--previous\s*\{[^}]*stroke-dasharray/s);
-
-test('DYN-1 Dynamics VOC SHOULD be a registered block renderer', () => {
-  assert.match(MAIN, /import \{ renderDynamics \} from '\.\/blocks\/dynamics\.js';/);
-  assert.match(MAIN, /id: 'dynamics'.*modifier: 'card--dynamics\b.*render: renderDynamics/);
-});
 
 test('DYN-3 renderer SHOULD consume core series and plan functions instead of rating marks', () => {
   assert.match(DYNAMICS, /from '\.\.\/core\/timeseries\.js'/);

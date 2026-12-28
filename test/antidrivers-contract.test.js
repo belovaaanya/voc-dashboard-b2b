@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/antidrivers.css');
 const CELL_CSS = read('site/css/components/heat-cell.css');
 
@@ -16,11 +15,6 @@ function assertPlanPalette(css) {
   assert.doesNotMatch(css, /\.heatmap-cell--neutral\s*\{[^}]*background:|\.heatmap-cell--neutral\s*\{[^}]*--cell-rim:/s);
   assert.doesNotMatch(css, /--color-scale-mid|heatmap-cell--mid/);
 }
-
-test('ANTI-5 antidrivers SHOULD be a registered renderer', () => {
-  assert.match(MAIN, /renderAntidrivers/);
-  assert.match(MAIN, /id: 'antidrivers'.*modifier: 'card--antidrivers\b.*render: renderAntidrivers/);
-});
 
 test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', () => {
   const source = read('site/js/blocks/antidrivers.js');

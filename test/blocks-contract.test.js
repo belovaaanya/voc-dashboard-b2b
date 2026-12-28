@@ -54,6 +54,32 @@ test('AC-1 каждая запись реестра с рендерером сс
   }
 });
 
+const REGISTERED = [
+  { id: 'antidrivers', file: 'antidrivers', render: 'renderAntidrivers' },
+  { id: 'distribution', file: 'distribution', render: 'renderDistribution', host: 'metrics' },
+  { id: 'summary', file: 'conclusion', render: 'renderConclusion' },
+  { id: 'dynamics', file: 'dynamics', render: 'renderDynamics' },
+  { id: 'insights', file: 'insights', render: 'renderInsights' },
+];
+
+function assertRegistered(main, { id, file, render, host = '[\\w-]+' }) {
+  assert.match(main, new RegExp(`import \\{ (?:\\w+, )*${render}(?:, \\w+)* \\} from '\\./blocks/${file}\\.js';`), id);
+  assert.match(main, new RegExp(`id: '${id}'.*host: '${host}'.*modifier: 'card--${id}[ '].*render: ${render}\\b`), id);
+}
+
+test('ключевые блоки подключены к реестру своим рендерером (ANTI-5, DIST-3, SUM-4, DYN-1, INS-5, J-189)', () => {
+  for (const block of REGISTERED) assertRegistered(MAIN, block);
+});
+
+test('positive control: блок без рендерера или без импорта ловится', () => {
+  for (const block of REGISTERED) {
+    assert.throws(() => assertRegistered(MAIN.replace(`render: ${block.render}`, 'render: missing'), block), `${block.id}: без рендерера`);
+    assert.throws(() => assertRegistered(MAIN.replace(`./blocks/${block.file}.js`, './blocks/missing.js'), block), `${block.id}: без импорта`);
+  }
+  const distribution = REGISTERED.find(({ id }) => id === 'distribution');
+  assert.throws(() => assertRegistered(MAIN.replace(/(id: 'distribution'.*host: )'metrics'/, "$1'metrics-old'"), distribution), 'чужое место на странице');
+});
+
 /* metrics.js исключён намеренно: groupBy нужен каркасу для порядка сегментных карточек */
 test('AC-1 каркас не считает метрики сам: расчётные модули нужны блокам, а не main.js', () => {
   for (const module of ['sufficiency', 'plan', 'impact', 'breakdown']) {
@@ -124,8 +150,11 @@ function formattingOffences(source) {
     .filter(([, pattern]) => pattern.test(code)).map(([token]) => token);
 }
 
+/* J-181: в блоках и компонентах запрещён любой множитель gap */
+const IN_BLOCK = /^site\/js\/(?:blocks|components)\//;
+
 /** VOC и урон, пересчитанные вне ядра (`damageOf` — core/verbatim.js): `mark` в любой форме, деление на длину среза, формула урона. */
-function arithmeticOffences(source) {
+function arithmeticOffences(source, path = '') {
   const { code, bare } = splitSource(source);
   const checks = [
     ['обращение к mark', bare, /\.mark\b|\?\.\s*mark\b/],
@@ -134,7 +163,8 @@ function arithmeticOffences(source) {
     ['mark по ключу', code, /\[\s*(['"`])mark\1\s*\]/],
     ['деление на длину среза', bare, /\/\s*\w*([Rr]atings|rows|slice)\.length/],
     /* Урон — доля негатива на разрыв: `i * gap` раскладки не расчёт */
-    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:[\w$]+\??\.)*negativeShare\b|[sS]hare\s*\*\s*(?:[\w$]+\??\.)*gap\b|\bgap\s*\*\s*(?:[\w$]+\??\.)*\w*[sS]hare\b/],
+    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:[\w$]+\??\.)*negativeShare\b|[sS]hare\s*\*\s*(?:[\w$]+\??\.)*gap\b|\bgap\s*\*\s*(?:[\w$]+\??\.)*\w*[sS]hare\b|\bmentions\s*\*\s*\(/],
+    ['множитель gap в блоке', IN_BLOCK.test(path) ? bare : '', /\*\s*(?:base\??\.)?gap\b/],
   ];
   return checks.filter(([, text, pattern]) => pattern.test(text)).map(([name]) => name);
 }
@@ -150,7 +180,7 @@ test('AC-26 отрисовка и состояние экрана не форм�
 
 test('AC-27 вне ядра не считают VOC и урон: ни mark, ни деления на длину среза, ни формулы урона', () => {
   assert.ok(OUTSIDE_CORE.includes('site/js/state/selection.js') && OUTSIDE_CORE.includes('site/js/main.js'), 'positive control: обход рекурсивный');
-  const offenders = OUTSIDE_CORE.flatMap((path) => arithmeticOffences(read(path)).map((offence) => `${path}: ${offence}`));
+  const offenders = OUTSIDE_CORE.flatMap((path) => arithmeticOffences(read(path), path).map((offence) => `${path}: ${offence}`));
   assert.deepEqual(offenders, [], 'расчёт — только ядром (контракт блока, ui-shell.md)');
 });
 
@@ -169,6 +199,8 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
     ['return share * gap;', 'формула урона'],
     ['const damage = base.gap * item.negativeShare;', 'формула урона'],
     ['return share * base?.gap;', 'формула урона'],
+    ['const damage = bucket.negativeShare * gap;', 'формула урона'],
+    ['const loss = (group.mentions * (group.voc - 5));', 'формула урона'],
     ['const low = slice.filter(({ mark }) => mark <= 4).length;', 'деструктуризация mark'],
     ['const { mark } = item;', 'деструктуризация mark'],
     ['const { mark } = rows[0];', 'деструктуризация mark'],
@@ -176,6 +208,7 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
     ['let { mark, count } = get();', 'деструктуризация mark'],
     ['const value = row?.mark;', 'обращение к mark'],
   ]) assert.deepEqual(arithmeticOffences(sample), [offence], sample);
+  assert.deepEqual(arithmeticOffences('return weight * base.gap;', 'site/js/blocks/x.js'), ['множитель gap в блоке']);
 });
 
 test('AC-26/AC-27 negative control: вызовы ядра, текст и комментарии не нарушают', () => {

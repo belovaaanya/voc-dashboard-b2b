@@ -24,16 +24,18 @@ test('AC-10 planFor WHEN no segment selected SHOULD take the channel-wide row (s
   assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
 });
 
-test('AC-10 planFor WHEN a segment is given SHOULD keep the channel corridor (J-14)', () => {
-  const plan = planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY });
-
-  assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
-});
-
-test('R-32 planFor WHEN the segment has no own row SHOULD take the channel corridor', () => {
-  const plan = planFor(PLANS, { channel: 'НИБ', segment: 'КИБ', ...MAY });
-  assert.deepEqual([plan.min, plan.max], [4.7, 4.8]);
-  assert.deepEqual([planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY }).min], [4.85], 'J-14: запись сегмента не подменяет план канала');
+test('J-14 planFor WHEN a segment or any filter narrows the slice SHOULD keep the channel corridor (AC-10, R-32, D-42, R-40)', () => {
+  const [ABM, , , NIB] = PLANS;
+  for (const [name, query, expected] of [
+    ['сегмент со своей записью', { channel: 'АБМ', segment: 'СБ' }, ABM],
+    ['сегмент без своей записи', { channel: 'НИБ', segment: 'КИБ' }, NIB],
+    ['сегмент и фильтр по нему', { channel: 'АБМ', segment: 'СБ', filters: { segment: ['СБ'] } }, ABM],
+    ['фильтр по одному сегменту', { channel: 'АБМ', filters: { segment: ['СБ'] } }, ABM],
+    ['фильтр по сегментам без своих записей', { channel: 'АБМ', filters: { segment: ['ММБ', 'КИБ'] } }, ABM],
+    ['фильтр по сегментам с разными записями', { channel: 'АБМ', filters: { segment: ['ММБ', 'СБ'] } }, ABM],
+    ['фильтр по продукту', { channel: 'АБМ', filters: { product: ['Валютный контроль'] } }, ABM],
+    ['фильтр по ОС', { channel: 'АБМ', filters: { os: ['iOS'] } }, ABM],
+  ]) assert.equal(planFor(PLANS, { ...query, ...MAY }), expected, name);
 });
 
 test('AC-11 planFor WHEN neither the segment nor its channel has a row SHOULD return null', () => {
@@ -46,33 +48,6 @@ test('AC-11 planFor WHEN reference carries no plan at all SHOULD return null', (
 
 test('D-42 planFor WHEN the period straddles two corridors SHOULD return null', () => {
   assert.equal(planFor(PLANS, { channel: 'АБМ', from: '2026-04-01', to: '2026-05-31' }), null);
-});
-
-test('D-42 planFor WHEN a non-segment filter narrows the slice SHOULD keep the channel corridor (J-14)', () => {
-  const filtered = planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { product: ['Валютный контроль'] } });
-
-  assert.equal(filtered, PLANS[0]);
-});
-
-test('D-42 planFor WHEN only a segment filter is set SHOULD still find the corridor', () => {
-  const plan = planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY, filters: { segment: ['СБ'] } });
-
-  assert.equal(plan.min, 4.85);
-});
-
-test('R-32 planFor WHEN selected segments share the channel corridor SHOULD keep it', () => {
-  const plan = planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'КИБ'] } });
-  assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
-});
-
-test('D-42 planFor WHEN selected segments have different legacy corridors SHOULD keep the channel corridor (J-14)', () => {
-  assert.equal(planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'СБ'] } }), PLANS[0]);
-});
-
-test('D-42 planFor WHEN one segment is selected SHOULD keep the channel corridor (J-14)', () => {
-  const plan = planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['СБ'] } });
-
-  assert.equal(plan.min, 4.85);
 });
 
 test('AC-9 planStatus WHEN value rounds onto the upper bound SHOULD read as in plan (D-22)', () => {

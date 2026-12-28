@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { breakdown, UNLABELLED } from '../site/js/core/breakdown.js';
-import { voc, ratingCount } from '../site/js/core/metrics.js';
+import { ratingCount } from '../site/js/core/metrics.js';
 import { rating } from './helpers/ratings.js';
 import { assertReconcilesToSliceVoc } from './helpers/invariants.js';
 
@@ -104,46 +104,6 @@ test('AC-16 breakdown WHEN problem is empty SHOULD keep the rating in an explici
     groups.reduce((sum, group) => sum + group.mentions, 0),
     ratingCount(slice),
   );
-});
-
-test('AC-16 breakdown WITH the unlabelled group SHOULD reconcile to the slice VOC', () => {
-  const slice = [
-    rating({ mark: 2, problem: 'Сбой при экспорте выписки' }),
-    rating({ mark: 5, problem: null }),
-    rating({ mark: 4, problem: '' }),
-  ];
-
-  assertReconcilesToSliceVoc(breakdown(slice, byProblem), slice);
-});
-
-test('AC-16 breakdown SHOULD reconcile to the slice VOC on a multi-trigger cut too', () => {
-  const slice = [
-    rating({ mark: 1, operations: ['Экспорт выписки', 'Отправка платежа'] }),
-    rating({ mark: 5, operations: ['Отправка платежа'] }),
-    rating({ mark: 3, operations: ['Экспорт выписки', 'Печать выписки', 'Запрос выписки'] }),
-  ];
-
-  assertReconcilesToSliceVoc(breakdown(slice, byOperations), slice);
-});
-
-test('AC-17 breakdown WHEN the unlabelled group is dropped SHOULD stop reconciling to the slice VOC', () => {
-  const slice = [
-    rating({ mark: 2, problem: 'Сбой при экспорте выписки' }),
-    rating({ mark: 5, problem: null }),
-    rating({ mark: 4, problem: '' }),
-  ];
-
-  const withoutUnlabelled = breakdown(slice, byProblem).filter(
-    ({ key }) => key !== UNLABELLED,
-  );
-
-  assert.throws(
-    () => assertReconcilesToSliceVoc(withoutUnlabelled, slice),
-    /VOC разреза/,
-    'выброшенная группа «Без разметки» обязана ломать инвариант',
-  );
-  assert.equal(voc(slice), 11 / 3);
-  assert.equal(withoutUnlabelled[0].weightedVoc, 2);
 });
 
 test('AC-16 breakdown WHEN the projection returns nothing SHOULD keep the rating instead of losing it', () => {
