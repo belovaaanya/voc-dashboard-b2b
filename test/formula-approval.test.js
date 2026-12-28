@@ -14,9 +14,9 @@ const BOUNDARY = '/.github/CODEOWNERS';
 const SHARED = ['dates.js', 'labels.js', 'recent.js'];
 
 function parseOwners(text) {
-  return text.split('\n').filter((line) => line.trim() && !line.startsWith('#')).map((line) => {
-    const [path, ...owners] = line.trim().split(/\s+/);
-    return { path, owners };
+  return text.split('\n').map((line) => line.replace(/#.*/, '').trim()).filter(Boolean).map((line) => {
+    const [path, ...owners] = line.split(/\s+/);
+    return { path, owners: owners.filter((owner) => owner.startsWith('@')) };
   });
 }
 
@@ -28,8 +28,8 @@ function documentedFormulas(text) {
   return rows.flatMap((row) => [...row.matchAll(/`([\w-]+)`/g)].map(([, name]) => `${name}.js`));
 }
 
-const foreignImports = (source, formulas) => [...source.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)]
-  .map(([, name]) => name)
+const foreignImports = (source, formulas) => [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)]
+  .map(([, path]) => path.replace(/^(\.\/|\.\.\/core\/)/, ''))
   .filter((name) => !formulas.includes(name) && !SHARED.includes(name));
 
 const entries = parseOwners(read('.github/CODEOWNERS'));
@@ -50,7 +50,10 @@ test('список в документе совпадает с CODEOWNERS', () =
 });
 
 test('формула не зависит от несогласуемого расчёта', () => {
-  assert.deepEqual(foreignImports("import { a } from './antidrivers.js';", formulas), ['antidrivers.js']);
+  for (const broken of ["import { a } from './antidrivers.js';", "import './antidrivers.js';", "import('./antidrivers.js')",
+    "import { a } from'../core/antidrivers.js';"]) {
+    assert.deepEqual(foreignImports(broken, formulas), ['antidrivers.js'], broken);
+  }
   assert.deepEqual(foreignImports("import { a } from './metrics.js';\nimport { b } from './dates.js';", formulas), []);
   for (const name of formulas) assert.deepEqual(foreignImports(read(`site/js/core/${name}`), formulas), [], name);
 });
