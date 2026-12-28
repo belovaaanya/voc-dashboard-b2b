@@ -46,6 +46,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 │   ├── js/boot.js            ранний старт загрузки данных, без зависимостей дашборда
 │   ├── js/main.js            сборка, реестр блоков и построение контекста
 │   ├── js/core/              чистые функции: расчёты, format.js, recent.js (кэши, [ui-shell — Скорость](ui-shell.md#скорость)), сборка xlsx
+│   ├── js/core/calc/         где считается число: отбор, формулы, показатели ([calc-core](calc-core.md#где-считается-число))
 │   ├── js/state/             url-state.js, resolve-state.js (состояние из URL), controls.js, selection.js (единый global/local select), выбор на графике, события среза
 │   ├── js/io/                loader.js — единственный модуль загрузки данных; LLM; мост десктопа
 │   ├── js/ui/                dom.js (element(), appendAll()), icons.js, popover.js, motion.js, page-height.js

@@ -5,15 +5,14 @@
  * отсутствие. Числа полной точности, округление на выводе (`D-21`).
  */
 
+import { voc } from './calc/formulas.js';
+
+export { voc };
+
 export const MARKS = [1, 2, 3, 4, 5];
 
 /** `docs/data-model.md` §4. */
 export const LOW_MARK_MAX = 2;
-
-export function voc(ratings) {
-  if (ratings.length === 0) return null;
-  return ratings.reduce((sum, { mark }) => sum + mark, 0) / ratings.length;
-}
 
 export function ratingCount(ratings) {
   return ratings.length;

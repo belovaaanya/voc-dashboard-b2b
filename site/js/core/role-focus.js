@@ -2,7 +2,8 @@
   Срез по роли: «Роли 2» и страницы ролей (docs/blocks-role-focus.md), фильтр «Роли» страницы «Сравнение выборок»
   (docs/blocks-rollout.md)
 */
-import { ROLE_ORDER, roleRule } from './digest.js';
+import { inChannel, inRole } from './calc/filters.js';
+import { ROLE_ORDER } from './digest.js';
 import { recentCache } from './recent.js';
 
 /** Выбранная роль — из четырёх; иначе — первая (Предприниматель). */
@@ -12,10 +13,8 @@ const narrowed = recentCache(ROLE_ORDER.length * 4);
 
 /** Оценки роли в канале. Та же роль — тот же массив: кэши блоков живут по ссылке на срез. */
 export function rowsOfRole(rows, channel, role) {
-  return narrowed(rows, JSON.stringify([channel, role]), () => {
-    const { match } = roleRule(role);
-    return rows.filter((row) => row.channel === channel && match(row));
-  });
+  const query = { channel, role };
+  return narrowed(rows, JSON.stringify([channel, role]), () => rows.filter((row) => inChannel(row, query) && inRole(row, query)));
 }
 
 export const NO_ROLE = 'Без роли';

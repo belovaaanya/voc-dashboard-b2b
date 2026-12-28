@@ -21,7 +21,8 @@ import { emptyValue } from '../components/empty-value.js';
 import { CHANNEL_DIMENSION, metricSegments } from '../core/dimensions.js';
 import { appendAll, element } from '../ui/dom.js';
 import { formatVoc } from '../core/format.js';
-import { deltaOf, voc } from '../core/metrics.js';
+import { CHANNEL_VOC, ROLE_VOC } from '../core/calc/indicators.js';
+import { deltaOf } from '../core/metrics.js';
 import { NO_EXPORT, VOC_21, missingWeighted } from '../core/voc-weighted.js';
 import { planFor } from '../core/plan.js';
 import { withFilter } from '../state/url-state.js';
@@ -98,14 +99,15 @@ export function renderVocChannel(block, context) {
     return;
   }
 
+  const { formula } = context.state.roleFocus ? ROLE_VOC : CHANNEL_VOC;
   const measured = weighted?.(slice, period);
-  const value = weighted ? measured.voc : voc(slice);
+  const value = weighted ? measured.voc : formula(slice);
   if (value === null) {
     block.setState(EMPTY, missingWeighted(measured));
     return;
   }
   const before = weighted?.(previousSlice, context.previousPeriod);
-  const previousValue = weighted ? before.voc : voc(previousSlice);
+  const previousValue = weighted ? before.voc : formula(previousSlice);
   const missingPrevious = weighted && previousSlice.length && previousValue === null ? `За прошлый период нет VOC 2.1. ${missingWeighted(before)}` : null;
   const delta = deltaOf(value, previousValue);
   const plan = planFor(reference?.plan, {
