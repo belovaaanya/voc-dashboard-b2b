@@ -2,6 +2,7 @@
 
 import csv
 import json
+import shutil
 import sys
 import tempfile
 import unicodedata
@@ -1050,6 +1051,9 @@ class StoreTest(unittest.TestCase):
         cls.sources = Path(cls.workspace.name) / "csv"
         cls.sources.mkdir()
         cls.paths = {path.stem: path for path in export_sample(cls.sources, "utf")}
+        cls.imported = Path(cls.workspace.name) / "store"
+        store = SheetStore(cls.imported)
+        store.import_sheets([store.stage(path.name, [path.read_bytes()]) for path in cls.paths.values()])
 
     @classmethod
     def tearDownClass(cls):
@@ -1058,8 +1062,8 @@ class StoreTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.TemporaryDirectory()
         self.addCleanup(self.root.cleanup)
+        shutil.copytree(self.imported, self.root.name, dirs_exist_ok=True)
         self.store = SheetStore(Path(self.root.name))
-        self.store.import_sheets([self.stage(path.name, path.read_bytes()) for path in self.paths.values()])
         self.manifest = (self.store.data_dir / "manifest.json").read_bytes()
 
     def stage(self, name, body):
