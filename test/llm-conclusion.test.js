@@ -84,6 +84,20 @@ test('LLM-1 payload SHOULD name filters by dimension title and have no drivers w
   assert.equal(payload.voc.previous, null);
 });
 
+test('LLM-1 payload on a role page SHOULD name the role in filters and pass the server validator', (t) => {
+  const ctx = context(history(), { filters: { segment: ['ММБ'] } });
+  const home = buildConclusionPayload(ctx);
+  assert.deepEqual(home.filters, [{ dimension: 'Сегменты', values: ['ММБ'] }]);
+  assert.deepEqual(buildConclusionPayload(context(history())).filters, []);
+  const payload = buildConclusionPayload({ ...ctx, state: { ...ctx.state, roleFocus: 'Бухгалтер' } });
+  assert.deepEqual(payload.filters, [...home.filters, { dimension: 'Роли', values: ['Бухгалтер'] }]);
+  const tools = fileURLToPath(new URL('../tools/', import.meta.url));
+  const check = spawnSync('python3', ['-c', 'import json,sys,local_server as s; s.validate_payload(json.load(sys.stdin))'],
+    { cwd: tools, input: JSON.stringify(payload), encoding: 'utf8' });
+  if (check.error) return t.skip('python3 недоступен');
+  assert.equal(check.status, 0, check.stderr);
+});
+
 test('J-10 LLM input omits ignored causes and retains aggregate VOC and number of ratings', () => {
   const rows = history(3).map(row => ({ ...row, problem: 'Не дозвонились', category: 'Не дозвонились',
     operations: ['Не дозвонились', ...row.operations] }));

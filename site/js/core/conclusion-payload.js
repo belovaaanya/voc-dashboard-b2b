@@ -62,8 +62,10 @@ export function anomalyForLlm(event, label) {
   };
 }
 
+/* Роль страницы сужает срез, как фильтр: без неё LLM принимает VOC роли за VOC канала */
 function filtersOf({ state, label }) {
-  return Object.entries(state.filters ?? {})
+  const role = state.roleFocus ? [['role', [state.roleFocus]]] : [];
+  return [...Object.entries(state.filters ?? {}), ...role]
     .filter(([, values]) => values?.length)
     .map(([dimension, values]) => ({
       dimension: DIMENSIONS.find(({ key }) => key === dimension)?.title ?? dimension,
