@@ -13,7 +13,7 @@
   J-95: выбран один сегмент — карточка, как и соседние сегменты, считает срез без
   него и серая (metrics.css): клик по сегменту не меняет число канала. Только сегмент со
   своей плиткой (ММБ, СБ, КИБ): у «Без сегмента» плитки нет, и карточка канала —
-  единственное место, где виден выбранный срез, — считает его.
+  единственное место, где виден выбранный срез, — считает его. Так же на странице роли: плиток сегментов там нет.
 */
 
 import { EMPTY } from '../shell/block.js';
@@ -64,11 +64,12 @@ const TILE_SEGMENTS = new Set(metricSegments());
 
 /**
  * J-95: один выбранный сегмент со своей плиткой не сужает карточку канала; два и больше — срез фильтра, сегмент-кнопки при
- * этом не нажаты. Сегмент без плитки («Без сегмента») — тоже срез: иначе фильтр стоит, а число нигде его не показывает.
+ * этом не нажаты. Сегмент без плитки («Без сегмента») — тоже срез, как и любой сегмент на странице роли (`roleFocus`),
+ * где плиток нет: иначе фильтр стоит, а число нигде его не показывает.
  */
 export function channelView({ slice, previousSlice, state, select }) {
   const segment = state.filters?.segment ?? [];
-  if (segment.length !== 1 || !TILE_SEGMENTS.has(segment[0])) return { rows: slice, previous: previousSlice, state };
+  if (state.roleFocus || segment.length !== 1 || !TILE_SEGMENTS.has(segment[0])) return { rows: slice, previous: previousSlice, state };
   const filters = withFilter(state.filters, 'segment', []);
   /* Только читаемые ключи: копия всего состояния сделала бы карточку зависимой от даты и выбора (docs/ui-shell.md) */
   return { ...select({ filters }), state: { channel: state.channel, filters } };
