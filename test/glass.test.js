@@ -145,16 +145,18 @@ const terminalChart = (source, css) => {
   /* Неделя 16–22.11 (макет пользователя): линия без свечения — отменяет свечение J-18 / R-50 */
   assert.doesNotMatch(source, /chart-line--glow/);
   assert.doesNotMatch(css, /\.chart-line--glow/);
-  assert.match(css, /\.chart-grid line\s*\{[^}]*stroke-dasharray/s);
+  assert.match(ruleBody(css, '.chart-grid line'), /stroke-dasharray/);
+  assert.match(ruleBody(css, '.chart-grid line'), /stroke:\s*var\(--chart-grid\)/);
 };
 
 test('J-18 график без серой заливки и перекрестья, с пунктирной сеткой; свечения линии нет (неделя 16–22.11)', () => {
   terminalChart(DYNAMICS, DYNAMICS_CSS);
 });
 
-test('J-18 positive control: возвращённое перекрестье и сплошная сетка ловятся', () => {
+test('J-18 positive control: возвращённое перекрестье, сплошная сетка и чужой цвет сетки ловятся', () => {
   assert.throws(() => terminalChart(DYNAMICS + "\nconst old = 'chart-crosshair';", DYNAMICS_CSS));
   assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace(/(\.chart-grid line \{[^}]*?)stroke-dasharray:[^;]+;/s, '$1')));
+  assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace('stroke: var(--chart-grid)', 'stroke: var(--color-border)')));
 });
 
 /* Растворяется только нижнее поле шапки: маска короче поля и не заходит на строку текста над ним */
@@ -280,9 +282,6 @@ const sunkenControls = (source) => [
   ...RAISED_HOVER.filter(([path, selector]) => !/background:\s*var\(--control-raised-hover\)/.test(groupedRuleBody(source(path), selector))),
 ].map(([, selector]) => selector);
 
-/* Пунктир — за перекрестьем, прошлым периодом и пропуском; сетка сплошная */
-const dashedGrid = (css) => !/stroke-dasharray/.test(ruleBody(css, '.chart-grid line')) || !/stroke:\s*var\(--chart-grid\)/.test(ruleBody(css, '.chart-grid line'));
-
 test('J-08 стекло размыто умеренно, шапка плотнее окон', () => {
   glassParameters(TOKENS);
 });
@@ -319,14 +318,6 @@ test('J-08 positive control: провал вместо приподнятой к
   const sabotage = { 'site/css/components/focus-chip.css': 'background: var(--control-raised);', 'site/css/components/hover-row.css': 'background: var(--row-hover);' };
   const broken = (path) => (sabotage[path] ? read(path).replace(sabotage[path], 'background: var(--color-surface-sunken);') : read(path));
   assert.deepEqual(sunkenControls(broken), ['.focus-chip', '.hover-row:hover, .hover-row:focus-visible']);
-});
-
-test('J-18 сетка графика — пунктирная тонкая линия своего токена', () => {
-  assert.equal(dashedGrid(DYNAMICS_CSS), false);
-});
-
-test('J-18 positive control: сплошная сетка ловится', () => {
-  assert.equal(dashedGrid(DYNAMICS_CSS.replace('stroke-dasharray: 2 4;', '')), true);
 });
 
 test('J-08 positive control: тень уровня, целиком ушедшая в var(), не проходит молча', () => {

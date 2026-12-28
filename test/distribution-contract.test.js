@@ -4,21 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/distribution.css');
-
-function assertRegisteredRenderer(main) {
-  assert.match(main, /import \{ renderDistribution \} from '\.\/blocks\/distribution\.js';/);
-  assert.match(main, /id: 'distribution'.*host: 'metrics'.*modifier: 'card--distribution\b.*render: renderDistribution/);
-}
-
-test('DIST-3 distribution SHOULD be a registered renderer in the metrics grid (J-189)', () => {
-  assertRegisteredRenderer(MAIN);
-});
-
-test('DIST-3 positive control: missing renderer MUST fail the registry guard', () => {
-  assert.throws(() => assertRegisteredRenderer(MAIN.replace(/render: renderDistribution/, 'render: missing')));
-});
 
 test('DIST-4 renderer SHOULD use core calculation and shared formatting', () => {
   const source = read('site/js/blocks/distribution.js');

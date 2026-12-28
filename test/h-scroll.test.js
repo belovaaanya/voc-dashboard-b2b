@@ -12,16 +12,23 @@ test('HS-1 вид затухания — модификатор полосы; п
   assert.deepEqual(classes('end'), ['h-scroll', 'scroll-area', 'h-scroll--fade-end', 'x-scroll']);
   assert.deepEqual(classes('none'), ['h-scroll', 'scroll-area', 'h-scroll--fade-none', 'x-scroll']);
   assert.throws(() => hScroll(document.createElement('table'), { fade: 'start' }), /Нет вида затухания/);
+  const labelled = hScroll(document.createElement('table'), { label: 'Таблица проблем' });
+  assert.equal(labelled.getAttribute('role'), 'region');
+  assert.equal(labelled.tabIndex, 0, 'с клавиатуры область прокручивается стрелками');
 });
 
-test('HS-2 края — по положению прокрутки', () => {
+test('HS-2 край затухает, только если за ним есть содержимое (J-68)', () => {
   const track = document.createElement('div');
-  Object.assign(track, { scrollLeft: 0, clientWidth: 500, scrollWidth: 2000 });
-  markEdges(track);
-  assert.deepEqual([track.dataset.fadeStart, track.dataset.fadeEnd], ['false', 'true']);
-  track.scrollLeft = 700;
-  markEdges(track);
-  assert.deepEqual([track.dataset.fadeStart, track.dataset.fadeEnd], ['true', 'true']);
+  for (const [name, position, expected] of [
+    ['начало', { scrollLeft: 0, clientWidth: 500, scrollWidth: 2000 }, ['false', 'true']],
+    ['середина', { scrollLeft: 700, clientWidth: 500, scrollWidth: 2000 }, ['true', 'true']],
+    ['конец', { scrollLeft: 1500, clientWidth: 500, scrollWidth: 2000 }, ['true', 'false']],
+    ['всё помещается', { scrollLeft: 0, clientWidth: 500, scrollWidth: 500 }, ['false', 'false']],
+    ['дробный пиксель у края', { scrollLeft: 0.5, clientWidth: 900, scrollWidth: 900.5 }, ['false', 'false']],
+  ]) {
+    markEdges(Object.assign(track, position));
+    assert.deepEqual([track.dataset.fadeStart, track.dataset.fadeEnd], expected, name);
+  }
 });
 
 test('HS-3 перерисовка: прокрутка переходит на новую полосу, без полосы — ничего', () => {

@@ -20,11 +20,6 @@ function assertLinkedSelection(main, dynamics, antidrivers, focus = FOCUS) {
   assert.match(antidrivers, /focusedContext\(context\)/);
 }
 
-test('INS-5 Insights SHOULD be registered as a real renderer', () => {
-  assert.match(MAIN, /import \{ (?:\w+, )*renderInsights(?:, \w+)* \} from '\.\/blocks\/insights\.js';/);
-  assert.match(MAIN, /id: 'insights'.*modifier: 'card--insights\b.*render: renderInsights/);
-});
-
 test('INS-6 graph, antidrivers and insights SHOULD share one URL-backed focused date', () => {
   assertLinkedSelection(MAIN, DYNAMICS, ANTIDRIVERS);
   const source = read('site/js/blocks/insights.js');

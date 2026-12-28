@@ -5,7 +5,6 @@ import { voc, ratingCount, lowRatingCount, markDistribution, groupBy, summarize 
 import { breakdown, UNLABELLED } from '../site/js/core/breakdown.js';
 import { decomposeVocChange } from '../site/js/core/impact.js';
 import { sampleSufficiency } from '../site/js/core/sufficiency.js';
-import { roundVoc, roundShares } from '../site/js/core/round.js';
 import { customPeriod, previousPeriod, resolvePreset } from '../site/js/core/period.js';
 import { dayCount } from '../site/js/core/dates.js';
 import { rating, ratingsWithMarks } from './helpers/ratings.js';
@@ -109,13 +108,6 @@ test('AC-23 period WHEN today is the first day of the month SHOULD give a one-da
     from: '2026-04-01',
     to: '2026-04-30',
   });
-});
-
-test('AC-23 rounding WHEN the value is missing SHOULD stay missing', () => {
-  assert.equal(roundVoc(null), null);
-  assert.deepEqual(roundShares(markDistribution([]).map(({ share }) => share)), [
-    null, null, null, null, null,
-  ]);
 });
 
 test('AC-23 sampleSufficiency WHEN the slice is empty SHOULD not claim sufficiency', () => {

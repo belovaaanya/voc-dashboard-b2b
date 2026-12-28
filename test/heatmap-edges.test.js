@@ -22,7 +22,6 @@ const KEY = 'voc.antidrivers.titleWidth';
 const { createBlock } = await import('../site/js/shell/block.js');
 const antidrivers = await import('../site/js/blocks/antidrivers.js');
 const { clampTitleWidth, contentTitleWidth, TITLE_WIDTH_MAX, TITLE_WIDTH_MIN } = antidrivers;
-const { markEdges } = await import('../site/js/components/h-scroll.js');
 
 /* Правила CSS сравниваются без пробелов: проверка не зависит от переносов и отступов */
 const squash = (text) => text.replace(/\s+/g, '');
@@ -78,20 +77,6 @@ test('J-68 правый край затухает наложением, поло
   /* Маска на области прокрутки с липкой колонкой гасила всю карту в Chrome: карта берёт hScroll без маски, края — те же data-fade-* */
   assert.match(source, /hScroll\(table, \{ className: 'heatmap-scroll', fade: 'none' \}\)/);
   assert.equal(css.match(/mask-image/g), null, 'своей маски у карты нет');
-});
-
-test('J-68 «справа есть колонки» — по положению прокрутки', () => {
-  const scroll = new FakeElement('div');
-  Object.assign(scroll, { scrollLeft: 0, clientWidth: 500, scrollWidth: 2000 });
-  markEdges(scroll);
-  assert.equal(scroll.dataset.fadeEnd, 'true');
-  scroll.scrollLeft = 1500;
-  markEdges(scroll);
-  assert.equal(scroll.dataset.fadeEnd, 'false', 'конец прокрутки — без затухания');
-  scroll.scrollWidth = 500;
-  scroll.scrollLeft = 0;
-  markEdges(scroll);
-  assert.equal(scroll.dataset.fadeEnd, 'false', 'всё помещается — без затухания');
 });
 
 test('J-68 пределы ширины: не уже исходной, не шире половины карты и максимума', () => {
